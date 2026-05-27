@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login - FinanceTrack</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/app.css">
+    <script>
+        (function() {
+            const theme = localStorage.getItem('theme') || 'dark';
+            if (theme === 'dark') document.documentElement.classList.add('dark');
+            else document.documentElement.classList.remove('dark');
+        })();
+    </script>
+</head>
+<body class="bg-gray-50 dark:bg-surface-dark text-gray-900 dark:text-gray-100 font-sans antialiased">
+    <div class="min-h-screen flex items-center justify-center px-4">
+        <div class="w-full max-w-md">
+            <!-- Logo -->
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center gap-3">
+                    <div class="w-10 h-10 bg-red-600 rounded-xl flex items-center justify-center">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                        </svg>
+                    </div>
+                    <span class="text-2xl font-bold text-gray-900 dark:text-white">Admin Panel</span>
+                </div>
+                <p class="text-gray-600 dark:text-gray-400 mt-2">Sign in with OTP verification</p>
+            </div>
+
+            <!-- Step 1: Email -->
+            <div id="step-email" class="card p-6 sm:p-8">
+                <form onsubmit="handleSendOtp(event)" class="space-y-5">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Email</label>
+                        <input type="email" name="email" required autocomplete="email" placeholder="admin@example.com" class="input-field">
+                    </div>
+
+                    <button type="submit" class="btn-primary w-full py-3 bg-red-600 hover:bg-red-700">Send OTP</button>
+                </form>
+
+                <div class="mt-4 p-3 rounded-lg bg-yellow-50 dark:bg-yellow-900/10 border border-yellow-200 dark:border-yellow-800">
+                    <div class="flex items-start gap-2">
+                        <svg class="w-5 h-5 text-yellow-600 dark:text-yellow-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"/>
+                        </svg>
+                        <div>
+                            <p class="text-sm font-medium text-yellow-800 dark:text-yellow-300">Check Spam Folder</p>
+                            <p class="text-xs text-yellow-700 dark:text-yellow-400 mt-1">The OTP email may land in your spam/junk folder.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 2: OTP -->
+            <div id="step-otp" class="card p-6 sm:p-8 hidden">
+                <div class="text-center mb-6">
+                    <h2 class="text-xl font-bold text-gray-900 dark:text-white">Enter OTP</h2>
+                    <p class="text-gray-600 dark:text-gray-400 mt-2 text-sm">We sent a 6-digit OTP to <span id="otp-email" class="font-medium text-gray-900 dark:text-white"></span></p>
+                </div>
+
+                <form onsubmit="handleVerifyOtp(event)" class="space-y-5">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">OTP Code</label>
+                        <div class="flex justify-center gap-2">
+                            <input type="text" name="otp" maxlength="1" class="w-12 h-12 text-center text-xl font-bold input-field" required>
+                            <input type="text" name="otp" maxlength="1" class="w-12 h-12 text-center text-xl font-bold input-field" required>
+                            <input type="text" name="otp" maxlength="1" class="w-12 h-12 text-center text-xl font-bold input-field" required>
+                            <input type="text" name="otp" maxlength="1" class="w-12 h-12 text-center text-xl font-bold input-field" required>
+                            <input type="text" name="otp" maxlength="1" class="w-12 h-12 text-center text-xl font-bold input-field" required>
+                            <input type="text" name="otp" maxlength="1" class="w-12 h-12 text-center text-xl font-bold input-field" required>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-primary w-full py-3 bg-red-600 hover:bg-red-700">Verify & Sign In</button>
+
+                    <p class="text-center text-sm text-gray-600 dark:text-gray-400">
+                        Didn't receive? <button type="button" onclick="resendOtp()" class="text-primary-600 hover:text-primary-700 font-medium">Resend OTP</button>
+                    </p>
+                </form>
+
+                <div class="mt-4 p-3 rounded-lg bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800">
+                    <p class="text-xs text-blue-700 dark:text-blue-400 text-center">
+                        <strong>Tip:</strong> Check your spam/junk folder for the OTP email
+                    </p>
+                </div>
+            </div>
+
+            <p class="text-center mt-6 text-sm text-gray-600 dark:text-gray-400">
+                <a href="/login" class="text-primary-600 hover:text-primary-700 font-medium">Back to User Login</a>
+            </p>
+        </div>
+    </div>
+
+    {% include 'components/flash_messages.html' %}
+    <script src="/static/js/app.js"></script>
+    <script src="/static/js/api.js"></script>
+    <script>
+        let currentEmail = '';
+
+        async function handleSendOtp(e) {
+            e.preventDefault();
+            const form = e.target;
+            const email = form.email.value.trim();
+            const btn = form.querySelector('button[type="submit"]');
+            const originalText = btn.textContent;
+
+            btn.disabled = true;
+            btn.textContent = 'Sending...';
+
+            try {
+                const result = await api.post('/auth/send-login-otp', { email });
+
+                if (!result.success) {
+                    showFlash(result.error?.message || 'Failed to send OTP', 'error');
+                    return;
+                }
+
+                currentEmail = email;
+                document.getElementById('otp-email').textContent = email;
+                document.getElementById('step-email').classList.add('hidden');
+                document.getElementById('step-otp').classList.remove('hidden');
+
+                showFlash('OTP sent to your email', 'success');
+                initOtpInputs();
+            } catch (error) {
+                showFlash(error.error?.message || 'Failed to send OTP', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = originalText;
+            }
+        }
+
+        async function handleVerifyOtp(e) {
+            e.preventDefault();
+            const form = e.target;
+            const otpInputs = form.querySelectorAll('input[name="otp"]');
+            const otp = Array.from(otpInputs).map(i => i.value).join('');
+            const btn = form.querySelector('button[type="submit"]');
+            const originalText = btn.textContent;
+
+            if (otp.length !== 6) {
+                showFlash('Please enter all 6 digits', 'error');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Verifying...';
+
+            try {
+                const result = await api.post('/auth/verify-login-otp', { email: currentEmail, otp });
+
+                if (!result.success) {
+                    showFlash(result.error?.message || 'Invalid OTP', 'error');
+                    return;
+                }
+
+                const user = result.data.user;
+
+                if (user.role !== 'admin') {
+                    showFlash('Access denied. Admin privileges required.', 'error');
+                    btn.disabled = false;
+                    btn.textContent = originalText;
+                    return;
+                }
+
+                api.setToken(result.data.token);
+                api.setUser(user);
+
+                showFlash('Login successful!', 'success');
+                setTimeout(() => window.location.href = '/admin', 500);
+            } catch (error) {
+                showFlash(error.error?.message || 'Invalid OTP', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = originalText;
+            }
+        }
+
+        async function resendOtp() {
+            try {
+                await api.post('/auth/send-login-otp', { email: currentEmail });
+                showFlash('OTP resent to your email', 'success');
+            } catch (error) {
+                showFlash('Failed to resend OTP', 'error');
+            }
+        }
+
+        function initOtpInputs() {
+            const inputs = document.querySelectorAll('#step-otp input[name="otp"]');
+            inputs.forEach((input, index) => {
+                input.addEventListener('input', function() {
+                    if (this.value.length === 1 && index < inputs.length - 1) {
+                        inputs[index + 1].focus();
+                    }
+                });
+                input.addEventListener('keydown', function(e) {
+                    if (e.key === 'Backspace' && !this.value && index > 0) {
+                        inputs[index - 1].focus();
+                    }
+                });
+                input.value = '';
+            });
+            inputs[0].focus();
+        }
+    </script>
+</body>
+</html>

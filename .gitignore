@@ -1,0 +1,56 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+eggs/
+*.egg
+*.whl
+
+# Virtual Environment
+venv/
+.venv/
+env/
+.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Database
+instance/*.db
+instance/*.sqlite
+
+# Node
+node_modules/
+package-lock.json
+
+# Tailwind output (built from source)
+app/static/css/app.css
+app/static/css/app.css.map
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.local
+
+# Migrations (auto-generated)
+migrations/versions/*.py
+
+# Logs
+*.log
+
+# Uploads
+app/static/img/uploads/
+
+# Backups
+backups/

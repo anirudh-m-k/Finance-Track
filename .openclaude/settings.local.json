@@ -1,0 +1,37 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pip install:*)",
+      "Bash(python3 -m venv venv)",
+      "Bash(source venv/bin/activate)",
+      "Bash(python -c \"from app import create_app; app = create_app\\(''testing''\\); print\\(''App created successfully''\\)\")",
+      "Bash(timeout 5 python run.py)",
+      "Bash(python -c \":*)",
+      "Bash(npm install:*)",
+      "Bash(npx tailwindcss:*)",
+      "Bash(FLASK_APP=run.py flask db init --directory migrations)",
+      "Bash(FLASK_APP=run.py FLASK_ENV=development python -m flask db init --directory migrations)",
+      "Bash(FLASK_APP=run.py FLASK_ENV=development python -m flask db init)",
+      "Bash(FLASK_APP=run.py FLASK_ENV=development python -m flask db migrate -m \"Initial migration - all tables\")",
+      "Bash(FLASK_APP=run.py FLASK_ENV=development python -m flask db stamp head)",
+      "Bash(FLASK_APP=run.py FLASK_ENV=development python -m flask seed-all)",
+      "Bash(FLASK_APP=run.py FLASK_ENV=development python -m flask db migrate -m \"Add account_id to goal_contributions and savings_pot_transactions\")",
+      "Bash(FLASK_APP=run.py FLASK_ENV=development python -m flask db upgrade)",
+      "Bash(dig TXT fintrack.dpdns.org +short)",
+      "Bash(dig CNAME mail._domainkey.fintrack.dpdns.org +short)",
+      "Bash(dig CNAME mail._domainkey2.fintrack.dpdns.org +short)",
+      "Bash(dig TXT _dmarc.fintrack.dpdns.org +short)",
+      "Bash(dig TXT mail._domainkey.fintrack.dpdns.org +short)",
+      "Bash(python3:*)",
+      "Bash(python -c \"from app import create_app; app = create_app\\(''development''\\); print\\(''App created successfully''\\)\")",
+      "Bash(python -c \"from app import create_app; app = create_app\\(''development''\\)\")",
+      "Bash(python -c \"from app.config import Config; print\\(''Config loaded''\\)\")",
+      "Bash(FLASK_APP=run.py python -m flask create-admin --name \"Admin\" --email \"admin@financetrack.com\" --password \"Admin@123\")",
+      "Bash(python -c \"from app import create_app; print\\(''OK''\\)\")",
+      "Bash(python:*)"
+    ]
+  },
+  "disabledMcpjsonServers": [
+    "mantis"
+  ]
+}
