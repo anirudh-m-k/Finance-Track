@@ -807,9 +807,9 @@ erDiagram
   - `/api/v1/admin` — Admin
 
 #### `app/api/auth.py` — Authentication (8 endpoints)
-- **Rate Limits**: Register (5/min), Login (10/min), Forgot Password (3/min), OTP endpoints (5-10/min)
-- **OTP Storage**: In-memory dictionaries (`password_reset_otps`, `login_otps`). Each entry stores `otp`, `expires_at` (10 min), and `attempts` counter (max 5).
-- **Email Enumeration Prevention**: Forgot-password and send-login-otp always return success regardless of whether the email exists.
+- **Rate Limits**: Register (5/min), Login (10/min), Forgot Password (3/min), OTP endpoints (5/min)
+- **OTP Storage**: In-memory dictionary (`password_reset_otps`). Each entry stores `otp`, `expires_at` (10 min), and `attempts` counter (max 5).
+- **Email Enumeration Prevention**: Forgot-password always returns success regardless of whether the email exists.
 
 #### `app/api/expenses.py` — Expenses (5 endpoints)
 - **Business Logic**: All mutations (create/update/delete) adjust the linked account balance atomically in the same DB transaction.
@@ -1179,8 +1179,6 @@ Authorization: Bearer <jwt_token>
 | POST | `/auth/register` | No | 5/min | Register new user |
 | POST | `/auth/login` | No | 10/min | Login with email+password |
 | POST | `/auth/logout` | Yes | — | Logout (revokes token) |
-| POST | `/auth/send-login-otp` | No | 5/min | Send OTP for login |
-| POST | `/auth/verify-login-otp` | No | 10/min | Verify login OTP |
 | POST | `/auth/forgot-password` | No | 3/min | Request password reset OTP |
 | POST | `/auth/verify-reset-otp` | No | 5/min | Verify reset OTP |
 | POST | `/auth/reset-password` | No | 5/min | Reset password after OTP verification |
@@ -1271,6 +1269,7 @@ Authorization: Bearer <jwt_token>
 | PUT | `/expenses/:id` | Yes | Update expense |
 | DELETE | `/expenses/:id` | Yes | Delete expense |
 | POST | `/expenses/:id/duplicate` | Yes | Duplicate expense |
+| POST | `/expenses/bulk` | Yes | Bulk create expenses (max 20) |
 
 **Query Parameters:** `page`, `per_page`, `category_id`, `date_from`, `date_to`, `payment_method`, `search`, `sort_by` (date/amount/category), `sort_order` (asc/desc)
 
@@ -1540,8 +1539,8 @@ Authorization: Bearer <jwt_token>
 | DELETE | `/settings/categories/:id` | Yes | Delete custom category |
 | POST | `/settings/change-password` | Yes | Change password |
 | POST | `/settings/export-data` | Yes | Export all data as JSON |
-| POST | `/settings/backup` | Yes | Download SQLite backup |
-| POST | `/settings/restore-backup` | Yes | Upload & restore backup |
+| POST | `/settings/backup` | Admin | Download SQLite backup |
+| POST | `/settings/restore-backup` | Admin | Upload & restore backup |
 | POST | `/settings/request-delete-otp` | Yes | Request OTP for account deletion |
 | POST | `/settings/delete-account` | Yes | Delete account (password + OTP) |
 
