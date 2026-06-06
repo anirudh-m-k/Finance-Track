@@ -15,9 +15,15 @@
                 <option value="monthly" selected>This Month</option>
                 <option value="yearly">This Year</option>
             </select>
+            <input type="date" id="pdf-date-from" class="input-field text-sm w-auto" title="PDF From Date">
+            <input type="date" id="pdf-date-to" class="input-field text-sm w-auto" title="PDF To Date">
             <button onclick="exportReport('csv')" class="btn-secondary text-sm">
                 <svg class="w-4 h-4 inline-block mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                Export CSV
+                CSV
+            </button>
+            <button onclick="exportPDF()" class="btn-primary text-sm">
+                <svg class="w-4 h-4 inline-block mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                PDF
             </button>
         </div>
     </div>
@@ -66,8 +72,16 @@
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     setPageTitle('Reports');
+    initDatePickers();
     loadReports();
 });
+
+function initDatePickers() {
+    const today = new Date();
+    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+    document.getElementById('pdf-date-from').value = firstDay.toISOString().split('T')[0];
+    document.getElementById('pdf-date-to').value = today.toISOString().split('T')[0];
+}
 
 async function loadReports() {
     const period = document.getElementById('report-period').value;
@@ -170,6 +184,39 @@ async function exportReport(format) {
         showFlash('Report exported!', 'success');
     } catch (e) {
         showFlash('Failed to export report', 'error');
+    }
+}
+
+async function exportPDF() {
+    const dateFrom = document.getElementById('pdf-date-from').value;
+    const dateTo = document.getElementById('pdf-date-to').value;
+
+    if (!dateFrom || !dateTo) {
+        showFlash('Please select both from and to dates', 'error');
+        return;
+    }
+
+    if (dateFrom > dateTo) {
+        showFlash('From date must be before To date', 'error');
+        return;
+    }
+
+    try {
+        const token = localStorage.getItem('token');
+        const response = await fetch(`/api/v1/reports/export-pdf?date_from=${dateFrom}&date_to=${dateTo}`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!response.ok) throw new Error('PDF export failed');
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `finance_report_${dateFrom}_to_${dateTo}.pdf`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showFlash('PDF report downloaded!', 'success');
+    } catch (e) {
+        showFlash('Failed to export PDF report', 'error');
     }
 }
 </script>

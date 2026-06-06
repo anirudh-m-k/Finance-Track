@@ -4,16 +4,15 @@ from app.extensions import db, limiter
 from app.models.user import User
 from app.models.setting import Setting
 from app.services.audit_service import log_audit
-from app.services.email_service import generate_otp, send_password_reset_otp
+from app.services.email_service import generate_otp, send_password_reset_otp, send_welcome_email, send_password_changed_email
 from app.utils.validators import validate_email, validate_password_strength
 from app.utils.decorators import token_required, generate_token
 
 auth_api = Blueprint('auth_api', __name__)
 
-# In-memory OTP stores: {email: {'otp': '123456', 'expires_at': datetime, 'attempts': 0}}
+# In-memory OTP store for password reset: {email: {'otp': '123456', 'expires_at': datetime, 'attempts': 0}}
 # In production, use Redis with TTL
 password_reset_otps = {}
-login_otps = {}
 
 
 @auth_api.route('/register', methods=['POST'])
@@ -109,6 +108,10 @@ def register():
     db.session.commit()
 
     token = generate_token(user)
+
+    # Send welcome email
+    send_welcome_email(email, name)
+
     return jsonify({
         'success': True,
         'data': {'token': token, 'user': user.to_dict()},
@@ -214,146 +217,6 @@ def logout(current_user):
     return jsonify({
         'success': True,
         'message': 'Logged out successfully'
-    }), 200
-
-
-@auth_api.route('/send-login-otp', methods=['POST'])
-@limiter.limit("5 per minute")
-def send_login_otp():
-    """
-    Send OTP for login verification
-    ---
-    tags:
-      - Authentication
-    parameters:
-      - in: body
-        name: body
-        required: true
-        schema:
-          type: object
-          required:
-            - email
-          properties:
-            email:
-              type: string
-              example: john@example.com
-    responses:
-      200:
-        description: OTP sent (if email exists)
-    """
-    data = request.get_json()
-    email = data.get('email', '').strip().lower()
-
-    if not email:
-        return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': 'Email is required'}}), 400
-
-    # Always return success to prevent email enumeration
-    user = User.query.filter_by(email=email).first()
-    if not user:
-        return jsonify({
-            'success': True,
-            'message': 'If the email exists, an OTP has been sent'
-        }), 200
-
-    # Generate and store OTP
-    otp = generate_otp()
-    login_otps[email] = {
-        'otp': otp,
-        'expires_at': datetime.utcnow() + timedelta(minutes=10),
-        'attempts': 0
-    }
-
-    # Send OTP email
-    from app.services.email_service import send_login_otp_email
-    send_login_otp_email(email, otp)
-
-    return jsonify({
-        'success': True,
-        'message': 'If the email exists, an OTP has been sent'
-    }), 200
-
-
-@auth_api.route('/verify-login-otp', methods=['POST'])
-@limiter.limit("10 per minute")
-def verify_login_otp():
-    """
-    Verify login OTP and return JWT token
-    ---
-    tags:
-      - Authentication
-    parameters:
-      - in: body
-        name: body
-        required: true
-        schema:
-          type: object
-          required:
-            - email
-            - otp
-          properties:
-            email:
-              type: string
-            otp:
-              type: string
-    responses:
-      200:
-        description: Login successful with JWT token
-      400:
-        description: Invalid or expired OTP
-    """
-    data = request.get_json()
-    email = data.get('email', '').strip().lower()
-    otp = data.get('otp', '').strip()
-
-    if not email or not otp:
-        return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': 'Email and OTP are required'}}), 400
-
-    otp_data = login_otps.get(email)
-    if not otp_data:
-        return jsonify({'success': False, 'error': {'code': 'INVALID_OTP', 'message': 'No OTP request found. Please request a new one.'}}), 400
-
-    # Check expiration
-    if datetime.utcnow() > otp_data['expires_at']:
-        del login_otps[email]
-        return jsonify({'success': False, 'error': {'code': 'OTP_EXPIRED', 'message': 'OTP has expired. Please request a new one.'}}), 400
-
-    # Check attempts
-    if otp_data['attempts'] >= 5:
-        del login_otps[email]
-        return jsonify({'success': False, 'error': {'code': 'TOO_MANY_ATTEMPTS', 'message': 'Too many failed attempts. Please request a new OTP.'}}), 429
-
-    # Increment attempts
-    otp_data['attempts'] += 1
-
-    # Verify OTP
-    if otp_data['otp'] != otp:
-        return jsonify({'success': False, 'error': {'code': 'INVALID_OTP', 'message': 'Invalid OTP. Please try again.'}}), 400
-
-    # OTP verified - find user and log in
-    user = User.query.filter_by(email=email).first()
-    if not user:
-        del login_otps[email]
-        return jsonify({'success': False, 'error': {'code': 'USER_NOT_FOUND', 'message': 'User not found.'}}), 404
-
-    if not user.is_active:
-        del login_otps[email]
-        return jsonify({'success': False, 'error': {'code': 'ACCOUNT_DISABLED', 'message': 'Your account has been disabled'}}), 403
-
-    # Update login info
-    user.last_login = datetime.utcnow()
-    user.last_login_ip = request.remote_addr
-    db.session.commit()
-
-    # Clean up OTP
-    del login_otps[email]
-
-    # Generate token
-    token = generate_token(user)
-
-    return jsonify({
-        'success': True,
-        'data': {'token': token, 'user': user.to_dict()},
-        'message': 'Login successful'
     }), 200
 
 
@@ -554,6 +417,9 @@ def reset_password():
 
     # Log audit
     log_audit(user.id, 'password_reset')
+
+    # Send notification email
+    send_password_changed_email(user.email, user.name)
 
     return jsonify({
         'success': True,
