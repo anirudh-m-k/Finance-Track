@@ -10,4 +10,4 @@ app = create_app(config_name)
 
 if __name__ == '__main__':
     debug = config_name == 'development'
-    app.run(debug=debug, host='127.0.0.1', port=5000)
+    app.run(debug=debug, host='0.0.0.0', port=8000)
