@@ -388,3 +388,133 @@ def duplicate_expense(current_user, expense_id):
         'data': duplicate.to_dict(),
         'message': 'Expense duplicated successfully'
     }), 201
+
+
+@expenses_api.route('/bulk', methods=['POST'])
+@token_required
+def bulk_create_expense(current_user):
+    """
+    Create multiple expenses at once (bulk add)
+    ---
+    tags:
+      - Expenses
+    security:
+      - Bearer: []
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          type: object
+          required:
+            - date
+            - expenses
+          properties:
+            date:
+              type: string
+              format: date
+              example: "2026-06-06"
+            expenses:
+              type: array
+              minItems: 1
+              maxItems: 20
+              items:
+                type: object
+                required:
+                  - amount
+                  - payment_method
+                properties:
+                  amount:
+                    type: number
+                    example: 40.00
+                  category_id:
+                    type: integer
+                  payment_method:
+                    type: string
+                  account_id:
+                    type: integer
+                  merchant:
+                    type: string
+                  notes:
+                    type: string
+    responses:
+      201:
+        description: Expenses created
+      400:
+        description: Validation error
+    """
+    data = request.get_json()
+    if not data:
+        return jsonify({'success': False, 'error': {'code': 'INVALID_INPUT', 'message': 'Request body is required'}}), 400
+
+    date_str = data.get('date')
+    if not date_str:
+        return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': 'Date is required'}}), 400
+
+    try:
+        bulk_date = datetime.strptime(date_str, '%Y-%m-%d').date()
+    except ValueError:
+        return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': 'Invalid date format. Use YYYY-MM-DD'}}), 400
+
+    expenses_data = data.get('expenses', [])
+    if not expenses_data:
+        return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': 'At least one expense is required'}}), 400
+
+    if len(expenses_data) > 20:
+        return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': 'Maximum 20 expenses per bulk request'}}), 400
+
+    # Validate all items first
+    for i, item in enumerate(expenses_data):
+        amount = item.get('amount')
+        if not amount:
+            return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': f'Amount is required for item {i + 1}'}}), 400
+        try:
+            if Decimal(str(amount)) <= 0:
+                return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': f'Amount must be positive for item {i + 1}'}}), 400
+        except Exception:
+            return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': f'Invalid amount for item {i + 1}'}}), 400
+
+        if not item.get('payment_method'):
+            item['payment_method'] = 'Cash'
+
+    # Create all expenses
+    created_expenses = []
+    for item in expenses_data:
+        expense = Expense(
+            user_id=current_user.id,
+            amount=Decimal(str(item['amount'])),
+            category_id=item.get('category_id'),
+            date=bulk_date,
+            payment_method=item.get('payment_method', 'Cash'),
+            account_id=item.get('account_id'),
+            merchant=item.get('merchant'),
+            notes=item.get('notes'),
+        )
+        db.session.add(expense)
+        created_expenses.append(expense)
+
+    # Deduct account balances (accumulate per account)
+    account_deductions = {}
+    for expense in created_expenses:
+        if expense.account_id:
+            key = expense.account_id
+            account_deductions[key] = account_deductions.get(key, Decimal('0')) + expense.amount
+
+    for account_id, total_deduction in account_deductions.items():
+        account = Account.query.get(account_id)
+        if account and account.user_id == current_user.id:
+            account.balance -= total_deduction
+
+    db.session.commit()
+
+    total_amount = sum(float(e.amount) for e in created_expenses)
+
+    return jsonify({
+        'success': True,
+        'data': {
+            'count': len(created_expenses),
+            'total': total_amount,
+            'date': date_str,
+        },
+        'message': f'{len(created_expenses)} expenses added successfully'
+    }), 201

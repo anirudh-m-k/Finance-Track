@@ -7,6 +7,7 @@ from app.models.user import User
 from app.utils.decorators import token_required, admin_required
 from app.utils.validators import validate_password_strength
 from app.services.audit_service import log_audit
+from app.services.email_service import send_password_changed_email
 
 settings_api = Blueprint('settings_api', __name__)
 
@@ -259,6 +260,7 @@ def change_password(current_user):
     current_user.set_password(new_password)
     db.session.commit()
     log_audit(current_user.id, 'password_change')
+    send_password_changed_email(current_user.email, current_user.name)
     return jsonify({'success': True, 'message': 'Password changed successfully'}), 200
 
 

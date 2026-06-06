@@ -4,7 +4,9 @@ from sqlalchemy import func
 from app.extensions import db
 from app.models.expense import Expense
 from app.models.income import Income
+from app.models.category import Category
 from app.utils.decorators import token_required
+from app.services.export_service import generate_pdf_report
 import io
 import csv
 
@@ -279,3 +281,157 @@ def export_report(current_user):
         )
 
     return jsonify({'success': False, 'error': {'code': 'UNSUPPORTED', 'message': 'Only CSV export supported currently'}}), 400
+
+
+@reports_api.route('/export-pdf', methods=['GET'])
+@token_required
+def export_pdf_report(current_user):
+    """
+    Export report as PDF
+    ---
+    tags:
+      - Reports
+    security:
+      - Bearer: []
+    parameters:
+      - name: date_from
+        in: query
+        type: string
+        required: true
+        description: Start date (YYYY-MM-DD)
+      - name: date_to
+        in: query
+        type: string
+        required: true
+        description: End date (YYYY-MM-DD)
+    responses:
+      200:
+        description: PDF file download
+      400:
+        description: Invalid parameters
+    """
+    date_from_str = request.args.get('date_from')
+    date_to_str = request.args.get('date_to')
+
+    if not date_from_str or not date_to_str:
+        return jsonify({'success': False, 'error': {'code': 'VALIDATION', 'message': 'date_from and date_to are required'}}), 400
+
+    try:
+        date_from = date.fromisoformat(date_from_str)
+        date_to = date.fromisoformat(date_to_str)
+    except ValueError:
+        return jsonify({'success': False, 'error': {'code': 'VALIDATION', 'message': 'Invalid date format. Use YYYY-MM-DD'}}), 400
+
+    if date_from > date_to:
+        return jsonify({'success': False, 'error': {'code': 'VALIDATION', 'message': 'date_from must be before date_to'}}), 400
+
+    # Fetch expenses in date range
+    expenses = Expense.query.filter(
+        Expense.user_id == current_user.id,
+        Expense.date >= date_from,
+        Expense.date <= date_to,
+    ).order_by(Expense.date.asc()).all()
+
+    # Fetch income in date range
+    incomes = Income.query.filter(
+        Income.user_id == current_user.id,
+        Income.date >= date_from,
+        Income.date <= date_to,
+    ).order_by(Income.date.asc()).all()
+
+    # Calculate totals
+    total_expenses = sum(float(e.amount) for e in expenses)
+    total_income = sum(float(i.amount) for i in incomes)
+    net_savings = total_income - total_expenses
+    savings_rate = round(net_savings / total_income * 100, 1) if total_income > 0 else 0
+
+    # Category breakdown (expenses only)
+    category_breakdown = db.session.query(
+        Category.name.label('category_name'),
+        func.sum(Expense.amount).label('total'),
+        func.count(Expense.id).label('count')
+    ).outerjoin(Category, Expense.category_id == Category.id).filter(
+        Expense.user_id == current_user.id,
+        Expense.date >= date_from,
+        Expense.date <= date_to,
+    ).group_by(Expense.category_id).all()
+
+    category_list = []
+    for cat in category_breakdown:
+        cat_total = float(cat[1])
+        category_list.append({
+            'category_name': cat[0] or 'Uncategorized',
+            'total': cat_total,
+            'count': cat[2],
+            'percentage': round(cat_total / total_expenses * 100, 1) if total_expenses > 0 else 0
+        })
+
+    # Build transactions list (income + expenses combined)
+    transactions = []
+    for inc in incomes:
+        transactions.append({
+            'date': inc.date.strftime('%d/%m/%Y'),
+            'type': 'income',
+            'category': inc.category.name if inc.category else (inc.source or 'Income'),
+            'notes': inc.notes or inc.source or '-',
+            'amount': float(inc.amount)
+        })
+    for exp in expenses:
+        transactions.append({
+            'date': exp.date.strftime('%d/%m/%Y'),
+            'type': 'expense',
+            'category': exp.category.name if exp.category else 'Uncategorized',
+            'notes': exp.notes or exp.merchant or '-',
+            'amount': float(exp.amount)
+        })
+    # Sort by date
+    transactions.sort(key=lambda x: x['date'])
+
+    # Payment method breakdown
+    payment_methods_raw = db.session.query(
+        Expense.payment_method,
+        func.sum(Expense.amount).label('total'),
+        func.count(Expense.id).label('count')
+    ).filter(
+        Expense.user_id == current_user.id,
+        Expense.date >= date_from,
+        Expense.date <= date_to,
+    ).group_by(Expense.payment_method).all()
+
+    payment_methods = []
+    for pm in payment_methods_raw:
+        pm_total = float(pm[1])
+        payment_methods.append({
+            'method': pm[0] or 'Other',
+            'total': pm_total,
+            'count': pm[2],
+            'percentage': round(pm_total / total_expenses * 100, 1) if total_expenses > 0 else 0
+        })
+
+    # Build report data
+    report_data = {
+        'date_from': date_from_str,
+        'date_to': date_to_str,
+        'user_name': current_user.name or current_user.email,
+        'total_income': total_income,
+        'total_expenses': total_expenses,
+        'net_savings': net_savings,
+        'savings_rate': savings_rate,
+        'income_count': len(incomes),
+        'expense_count': len(expenses),
+        'category_breakdown': category_list,
+        'transactions': transactions,
+        'payment_methods': payment_methods,
+    }
+
+    # Generate PDF
+    pdf_bytes = generate_pdf_report(report_data)
+    if pdf_bytes is None:
+        return jsonify({'success': False, 'error': {'code': 'PDF_ERROR', 'message': 'Failed to generate PDF. Ensure reportlab is installed.'}}), 500
+
+    return send_file(
+        io.BytesIO(pdf_bytes),
+        mimetype='application/pdf',
+        as_attachment=True,
+        download_name=f'finance_report_{date_from_str}_to_{date_to_str}.pdf'
+    )
