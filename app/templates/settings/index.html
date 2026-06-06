@@ -120,25 +120,26 @@
     <div id="tab-data" class="card p-6 space-y-5 hidden">
         <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Data Management</h2>
 
-        <!-- Backup & Export -->
+        <!-- Export -->
         <div>
-            <h3 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Backup & Export</h3>
-            <div class="grid sm:grid-cols-2 gap-4">
-                <button onclick="exportData()" class="btn-secondary">
-                    <svg class="w-4 h-4 inline-block mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                    Export All Data (JSON)
-                </button>
+            <h3 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Export</h3>
+            <button onclick="exportData()" class="btn-secondary">
+                <svg class="w-4 h-4 inline-block mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                Export All Data (JSON)
+            </button>
+        </div>
+
+        <!-- Admin Only: Backup & Restore -->
+        <div id="admin-backup-section" class="hidden border-t border-gray-200 dark:border-gray-700 pt-5">
+            <h3 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Backup & Restore (Admin Only)</h3>
+            <div class="grid sm:grid-cols-2 gap-4 mb-5">
                 <button onclick="createBackup()" class="btn-secondary">
                     <svg class="w-4 h-4 inline-block mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
                     Download Backup (.db)
                 </button>
             </div>
-        </div>
-
-        <!-- Restore Backup -->
-        <div class="border-t border-gray-200 dark:border-gray-700 pt-5">
             <h3 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Restore Backup</h3>
-            <p class="text-xs text-gray-500 dark:text-gray-400 mb-3">Upload a previously downloaded .db backup file to restore all your data. A safety backup of your current data will be created automatically.</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400 mb-3">Upload a previously downloaded .db backup file to restore all data. A safety backup of your current data will be created automatically.</p>
             <form onsubmit="handleRestoreBackup(event)" class="space-y-3">
                 <div>
                     <input type="file" name="backup_file" accept=".db" required class="input-field text-sm file:mr-4 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-primary-50 file:text-primary-700 dark:file:bg-primary-900/20 dark:file:text-primary-400 hover:file:bg-primary-100">
@@ -196,6 +197,10 @@ function loadUser() {
     if (user) {
         document.getElementById('profile-name').value = user.name || '';
         document.getElementById('profile-email').value = user.email || '';
+        // Show backup/restore section only for admins
+        if (user.role === 'admin') {
+            document.getElementById('admin-backup-section').classList.remove('hidden');
+        }
     }
 }
 

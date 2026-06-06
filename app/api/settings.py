@@ -4,7 +4,7 @@ from app.extensions import db
 from app.models.setting import Setting
 from app.models.category import Category
 from app.models.user import User
-from app.utils.decorators import token_required
+from app.utils.decorators import token_required, admin_required
 from app.utils.validators import validate_password_strength
 from app.services.audit_service import log_audit
 
@@ -297,7 +297,7 @@ def export_data(current_user):
 
 
 @settings_api.route('/backup', methods=['POST'])
-@token_required
+@admin_required
 def create_backup(current_user):
     """
     Create a database backup
@@ -325,7 +325,7 @@ def create_backup(current_user):
 
 
 @settings_api.route('/restore-backup', methods=['POST'])
-@token_required
+@admin_required
 def restore_backup(current_user):
     """
     Restore database from uploaded backup file
