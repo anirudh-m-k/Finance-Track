@@ -102,6 +102,62 @@ def get_pot(current_user, pot_id):
     return jsonify({'success': True, 'data': data}), 200
 
 
+@savings_pots_api.route('/<int:pot_id>/transactions', methods=['GET'])
+@token_required
+def get_pot_transactions(current_user, pot_id):
+    """
+    Get paginated transaction history for a pot
+    ---
+    tags:
+      - Savings Pots
+    security:
+      - Bearer: []
+    parameters:
+      - name: pot_id
+        in: path
+        required: true
+        type: integer
+      - name: page
+        in: query
+        type: integer
+        default: 1
+      - name: per_page
+        in: query
+        type: integer
+        default: 20
+    responses:
+      200:
+        description: Paginated transaction list
+    """
+    pot = SavingsPot.query.get_or_404(pot_id)
+    if pot.user_id != current_user.id:
+        return jsonify({'success': False, 'error': {'code': 'FORBIDDEN', 'message': 'Access denied'}}), 403
+
+    page = request.args.get('page', 1, type=int)
+    per_page = request.args.get('per_page', 20, type=int)
+
+    pagination = SavingsPotTransaction.query.filter_by(
+        pot_id=pot_id, user_id=current_user.id
+    ).order_by(
+        SavingsPotTransaction.date.desc(),
+        SavingsPotTransaction.created_at.desc()
+    ).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+
+    return jsonify({
+        'success': True,
+        'data': {
+            'transactions': [t.to_dict() for t in pagination.items],
+            'total': pagination.total,
+            'page': pagination.page,
+            'per_page': pagination.per_page,
+            'pages': pagination.pages,
+            'has_next': pagination.has_next,
+        }
+    }), 200
+
+
 @savings_pots_api.route('/<int:pot_id>', methods=['PUT'])
 @token_required
 def update_pot(current_user, pot_id):

@@ -110,6 +110,7 @@ function renderPots() {
             <div class="flex items-center gap-2">
                 <button onclick="showDepositModal(${p.id}, '${p.name}')" class="btn-primary text-xs py-1.5 px-3 flex-1">Deposit</button>
                 <button onclick="showWithdrawModal(${p.id}, '${p.name}', ${p.balance})" class="btn-secondary text-xs py-1.5 px-3 flex-1">Withdraw</button>
+                <button onclick="window.location.href='/savings-pots/${p.id}'" class="btn-secondary text-xs py-1.5 px-3 flex-1">View</button>
             </div>
         </div>
     `).join('');

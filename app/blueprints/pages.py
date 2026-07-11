@@ -83,6 +83,11 @@ def add_budget():
     return render_template('budgets/add.html')
 
 
+@pages_bp.route('/budgets/<int:id>')
+def budget_detail(id):
+    return render_template('budgets/detail.html')
+
+
 @pages_bp.route('/budgets/<int:id>/edit')
 def edit_budget(id):
     return render_template('budgets/edit.html')
@@ -116,6 +121,11 @@ def savings_pots():
 @pages_bp.route('/savings-pots/add')
 def add_savings_pot():
     return render_template('savings-pots/add.html')
+
+
+@pages_bp.route('/savings-pots/<int:id>')
+def savings_pot_detail(id):
+    return render_template('savings-pots/detail.html')
 
 
 @pages_bp.route('/savings-pots/<int:id>/edit')
