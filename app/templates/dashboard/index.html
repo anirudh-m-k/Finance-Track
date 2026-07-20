@@ -99,15 +99,16 @@
     <!-- Charts Row -->
     <div class="grid lg:grid-cols-2 gap-6">
         <!-- Expense by Category -->
-        <div class="card p-6">
+        <div class="card p-6 flex flex-col">
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Expenses by Category</h3>
             <div id="expense-category-chart" class="h-64"></div>
+            <div id="expense-category-list" class="mt-4 space-y-2"></div>
         </div>
 
         <!-- Weekly Trend -->
-        <div class="card p-6">
+        <div class="card p-6 flex flex-col">
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Weekly Spending Trend</h3>
-            <div id="weekly-trend-chart" class="h-64"></div>
+            <div id="weekly-trend-chart" class="flex-1 min-h-0 overflow-hidden"></div>
         </div>
     </div>
 
@@ -166,24 +167,46 @@ function renderSummary() {
 function renderCharts() {
     // Expense by Category Pie Chart
     if (chartsData.expense_by_category.length > 0) {
+        const colors = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#8b5cf6', '#ec4899', '#06b6d4', '#6366f1'];
         const expenseOptions = {
             series: chartsData.expense_by_category.map(e => e.total),
             chart: { type: 'donut', height: 256, background: 'transparent' },
             labels: chartsData.expense_by_category.map(e => e.category_name || 'Uncategorized'),
             theme: { mode: document.documentElement.classList.contains('dark') ? 'dark' : 'light' },
-            colors: ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#8b5cf6', '#ec4899', '#06b6d4', '#6366f1'],
+            colors: colors,
             legend: { position: 'bottom', labels: { colors: document.documentElement.classList.contains('dark') ? '#9ca3af' : '#6b7280' } },
             dataLabels: { enabled: false },
             plotOptions: { pie: { donut: { size: '65%' } } },
         };
         new ApexCharts(document.getElementById('expense-category-chart'), expenseOptions).render();
+
+        // Category amounts list — sort by amount descending
+        const sorted = [...chartsData.expense_by_category].sort((a, b) => b.total - a.total);
+        const total = sorted.reduce((sum, e) => sum + e.total, 0);
+        const listHtml = sorted.map((e, i) => {
+            const pct = total > 0 ? ((e.total / total) * 100).toFixed(1) : 0;
+            const color = colors[i % colors.length];
+            return `
+                <div class="grid items-center text-sm" style="grid-template-columns: 1fr 60px 110px; gap: 12px;">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-3 h-3 rounded-full flex-shrink-0" style="background:${color}"></span>
+                        <span class="text-gray-700 dark:text-gray-300 truncate">${escapeHtml(e.category_name)}</span>
+                    </div>
+                    <span class="text-gray-500 text-xs text-right">${pct}%</span>
+                    <span class="font-medium text-gray-900 dark:text-white text-right">${formatCurrency(e.total)}</span>
+                </div>
+            `;
+        }).join('');
+        document.getElementById('expense-category-list').innerHTML = listHtml;
+    } else {
+        document.getElementById('expense-category-list').innerHTML = '<p class="text-center text-gray-500 text-sm py-4">No expenses this month</p>';
     }
 
     // Weekly Trend Line Chart
     if (chartsData.weekly_trend.length > 0) {
         const weeklyOptions = {
             series: [{ name: 'Expenses', data: chartsData.weekly_trend.map(d => d.amount) }],
-            chart: { type: 'area', height: 256, background: 'transparent', toolbar: { show: false } },
+            chart: { type: 'area', height: '100%', background: 'transparent', toolbar: { show: false } },
             xaxis: { categories: chartsData.weekly_trend.map(d => formatDate(d.date, 'short')), labels: { style: { colors: '#9ca3af' } } },
             yaxis: { labels: { style: { colors: '#9ca3af' }, formatter: val => formatCurrency(val) } },
             colors: ['#4263eb'],
