@@ -2685,3 +2685,89 @@ body:is(.dark *) {
     line-height: 1;
   }
 }
+
+/* Custom Dark Mode Overrides & Missing Utilities for Events Module */
+
+/* ApexCharts Dark Mode Tooltips & Popups */
+.dark .apexcharts-tooltip,
+.dark .apexcharts-tooltip.apexcharts-theme-light,
+.dark .apexcharts-tooltip.apexcharts-theme-dark {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5) !important;
+}
+.dark .apexcharts-tooltip-title {
+  background-color: #0f172a !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+.dark .apexcharts-tooltip-text-y-value,
+.dark .apexcharts-tooltip-text-goals-value,
+.dark .apexcharts-tooltip-text-z-value,
+.dark .apexcharts-tooltip-text-value {
+  color: #f8fafc !important;
+  font-weight: 600 !important;
+}
+.dark .apexcharts-xaxistooltip,
+.dark .apexcharts-yaxistooltip {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+.dark .apexcharts-legend-text {
+  color: #cbd5e1 !important;
+}
+.dark .apexcharts-menu {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+.dark .apexcharts-menu-item:hover {
+  background-color: #334155 !important;
+}
+
+/* Slash-opacity background classes in dark mode */
+.dark .dark\:bg-gray-700\/30 { background-color: rgba(55, 65, 81, 0.3) !important; }
+.dark .dark\:bg-gray-700\/40 { background-color: rgba(55, 65, 81, 0.4) !important; }
+.dark .dark\:bg-gray-700\/50 { background-color: rgba(55, 65, 81, 0.5) !important; }
+.dark .dark\:bg-gray-700\/60 { background-color: rgba(55, 65, 81, 0.6) !important; }
+.dark .dark\:bg-gray-800\/80 { background-color: rgba(30, 41, 59, 0.8) !important; }
+
+.dark .dark\:bg-indigo-900\/20 { background-color: rgba(49, 46, 129, 0.25) !important; }
+.dark .dark\:bg-indigo-900\/30 { background-color: rgba(49, 46, 129, 0.35) !important; }
+.dark .dark\:bg-amber-900\/20 { background-color: rgba(120, 53, 15, 0.25) !important; }
+.dark .dark\:bg-amber-900\/30 { background-color: rgba(120, 53, 15, 0.35) !important; }
+.dark .dark\:bg-emerald-900\/20 { background-color: rgba(6, 78, 59, 0.25) !important; }
+.dark .dark\:bg-emerald-900\/30 { background-color: rgba(6, 78, 59, 0.35) !important; }
+.dark .dark\:bg-red-900\/20 { background-color: rgba(127, 29, 29, 0.25) !important; }
+
+.dark .dark\:border-gray-700\/50 { border-color: rgba(55, 65, 81, 0.5) !important; }
+.dark .dark\:border-gray-700\/60 { border-color: rgba(55, 65, 81, 0.6) !important; }
+.dark .dark\:border-indigo-700\/50 { border-color: rgba(67, 56, 202, 0.5) !important; }
+.dark .dark\:border-indigo-700\/60 { border-color: rgba(67, 56, 202, 0.6) !important; }
+
+.dark .dark\:hover\:bg-gray-700\/30:hover { background-color: rgba(55, 65, 81, 0.3) !important; }
+.dark .dark\:hover\:bg-gray-700\/40:hover { background-color: rgba(55, 65, 81, 0.4) !important; }
+.dark .dark\:hover\:bg-gray-700\/50:hover { background-color: rgba(55, 65, 81, 0.5) !important; }
+.dark .dark\:hover\:bg-gray-700\/60:hover { background-color: rgba(55, 65, 81, 0.6) !important; }
+
+/* Radio and Checkbox Dark Mode Form Element Overrides */
+.dark input[type="radio"],
+.dark input[type="checkbox"] {
+  background-color: #1e293b;
+  border-color: #475569;
+}
+
+/* Card and Table Dark Mode Background Ensures */
+.dark .card {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+.dark select option {
+  background-color: #1e293b;
+  color: #f8fafc;
+}
+

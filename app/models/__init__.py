@@ -11,6 +11,14 @@ from app.models.notification import Notification
 from app.models.setting import Setting
 from app.models.audit_log import AuditLog
 from app.models.reports_cache import ReportsCache
+from app.models.event_category import EventCategory
+from app.models.event_member import EventMember
+from app.models.event_expense_split import EventExpenseSplit
+from app.models.event_settlement import EventSettlement
+from app.models.event_expense import EventExpense
+from app.models.event import Event
+from app.models.event_participation import EventParticipation
+from app.models.event_join_code import EventJoinCode
 
 __all__ = [
     'User',
@@ -28,4 +36,12 @@ __all__ = [
     'Setting',
     'AuditLog',
     'ReportsCache',
+    'EventCategory',
+    'EventMember',
+    'EventExpenseSplit',
+    'EventSettlement',
+    'EventExpense',
+    'Event',
+    'EventParticipation',
+    'EventJoinCode',
 ]

@@ -11,6 +11,58 @@ function escapeHtml(str) {
     return div.innerHTML;
 }
 
+// Toast notification system
+function showToast(message, type = 'info', duration = 3500) {
+    // Ensure toast container exists
+    let container = document.getElementById('toast-container');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'toast-container';
+        container.style.cssText = 'position:fixed;top:1.25rem;right:1.25rem;z-index:9999;display:flex;flex-direction:column;gap:0.5rem;max-width:360px;pointer-events:none;';
+        document.body.appendChild(container);
+    }
+
+    const colors = {
+        success: { bg: '#10b981', icon: '✓' },
+        error:   { bg: '#ef4444', icon: '✕' },
+        warning: { bg: '#f59e0b', icon: '⚠' },
+        info:    { bg: '#6366f1', icon: 'ℹ' },
+    };
+    const { bg, icon } = colors[type] || colors.info;
+
+    const toast = document.createElement('div');
+    toast.style.cssText = `
+        display:flex;align-items:center;gap:0.75rem;
+        background:${bg};color:#fff;
+        padding:0.75rem 1rem;border-radius:0.625rem;
+        box-shadow:0 4px 24px rgba(0,0,0,0.18);
+        font-size:0.875rem;font-weight:500;
+        pointer-events:auto;
+        opacity:0;transform:translateX(1rem);
+        transition:opacity 0.25s ease,transform 0.25s ease;
+        font-family:inherit;
+    `;
+    toast.innerHTML = `<span style="flex-shrink:0;font-size:1rem;line-height:1">${icon}</span><span>${escapeHtml(message)}</span>`;
+    container.appendChild(toast);
+
+    // Animate in
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            toast.style.opacity = '1';
+            toast.style.transform = 'translateX(0)';
+        });
+    });
+
+    // Auto-remove
+    const removeToast = () => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(1rem)';
+        setTimeout(() => toast.remove(), 280);
+    };
+    setTimeout(removeToast, duration);
+    toast.addEventListener('click', removeToast);
+}
+
 // Theme Management
 function initTheme() {
     const saved = localStorage.getItem('theme') || 'dark';
@@ -162,9 +214,8 @@ function applyCardVisibility(btn, hidden) {
     const amountEl = card.querySelector('.font-bold.text-lg, .font-bold.text-xl, .font-bold.text-2xl, .font-bold.text-3xl');
     if (!amountEl) return;
 
-    // Always update original value when text is real (not masked)
     const currentText = amountEl.textContent.trim();
-    if (currentText !== '••••••' && currentText !== '-') {
+    if (currentText !== '••••••' && currentText !== '-' && currentText !== '₹0.00') {
         amountEl.dataset.original = currentText;
     }
 
@@ -173,7 +224,12 @@ function applyCardVisibility(btn, hidden) {
         if (eyeOpen) eyeOpen.classList.add('hidden');
         if (eyeClosed) eyeClosed.classList.remove('hidden');
     } else {
-        amountEl.textContent = amountEl.dataset.original || '₹0.00';
+        const originalVal = amountEl.dataset.original;
+        if (originalVal && originalVal !== '••••••') {
+            amountEl.textContent = originalVal;
+        } else if (currentText !== '••••••') {
+            amountEl.textContent = currentText;
+        }
         if (eyeOpen) eyeOpen.classList.remove('hidden');
         if (eyeClosed) eyeClosed.classList.add('hidden');
     }
@@ -212,10 +268,32 @@ function debounce(func, wait) {
     };
 }
 
+// Disable browser autocomplete/recommendation popups across all input fields
+function disableAutocompleteRecommendations() {
+    document.querySelectorAll('form').forEach(f => f.setAttribute('autocomplete', 'off'));
+    document.querySelectorAll('input, select, textarea').forEach(el => {
+        const type = el.getAttribute('type');
+        if (type !== 'hidden' && type !== 'checkbox' && type !== 'radio' && type !== 'file' && type !== 'color') {
+            el.setAttribute('autocomplete', 'off');
+        }
+    });
+}
+
 // Initialize on DOM ready
 document.addEventListener('DOMContentLoaded', function() {
     initTheme();
     setActiveSidebarLink();
     initUserInfo();
     initAmountVisibility();
+    disableAutocompleteRecommendations();
+});
+
+// Also re-run on focus to catch any dynamically injected modal/dynamic inputs
+document.addEventListener('focusin', function(e) {
+    if (e.target && e.target.tagName === 'INPUT') {
+        const type = e.target.getAttribute('type');
+        if (type !== 'hidden' && type !== 'checkbox' && type !== 'radio' && type !== 'file' && type !== 'color') {
+            e.target.setAttribute('autocomplete', 'off');
+        }
+    }
 });

@@ -98,8 +98,8 @@ def create_app(config_name='development'):
 
     # Auto-create DB tables and seed default data
     with app.app_context():
-        from app.models import User  # noqa: F401 - import all models
-        db.create_all()
+        from app.services.backup_service import ensure_db_schema
+        ensure_db_schema()
         from app.cli import seed_default_categories
         seed_default_categories()
 
