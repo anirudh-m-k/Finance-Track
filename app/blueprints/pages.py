@@ -192,3 +192,71 @@ def admin_user_detail(user_id):
 @pages_bp.route('/admin/audit')
 def admin_audit():
     return render_template('admin/audit.html')
+
+
+# ─── Events / Trip Planner Routes ───────────────────────────────────────────
+
+@pages_bp.route('/events')
+def events():
+    return render_template('events/index.html')
+
+
+@pages_bp.route('/events/create')
+def create_event():
+    return render_template('events/create.html')
+
+
+@pages_bp.route('/events/join')
+def join_event():
+    return render_template('events/join.html')
+
+
+@pages_bp.route('/events/<int:id>')
+def event_detail(id):
+    return render_template('events/detail.html', event_id=id)
+
+
+@pages_bp.route('/events/<int:id>/group-details')
+def event_group_details(id):
+    return render_template('events/group_details.html', event_id=id)
+
+
+@pages_bp.route('/events/<int:id>/expenses')
+def event_expenses(id):
+    return render_template('events/expenses.html', event_id=id)
+
+
+@pages_bp.route('/events/<int:id>/expenses/add')
+def event_add_expense(id):
+    return render_template('events/expense_add.html', event_id=id)
+
+
+@pages_bp.route('/events/<int:id>/expenses/<int:eid>/edit')
+def event_edit_expense(id, eid):
+    return render_template('events/expense_edit.html', event_id=id, expense_id=eid)
+
+
+@pages_bp.route('/events/<int:id>/members')
+def event_members(id):
+    return render_template('events/members.html', event_id=id)
+
+
+@pages_bp.route('/events/<int:id>/categories')
+def event_categories(id):
+    return render_template('events/categories.html', event_id=id)
+
+
+@pages_bp.route('/events/<int:id>/settlements')
+def event_settlements(id):
+    return render_template('events/settlements.html', event_id=id)
+
+
+@pages_bp.route('/events/<int:id>/analytics')
+def event_analytics(id):
+    return render_template('events/analytics.html', event_id=id)
+
+
+@pages_bp.route('/events/<int:id>/sharing')
+def event_sharing(id):
+    return render_template('events/sharing.html', event_id=id)
+

@@ -19,6 +19,13 @@ def register_api(app):
     from app.api.notifications import notifications_api
     from app.api.settings import settings_api
     from app.api.admin.routes import admin_api
+    from app.api.events import events_api
+    from app.api.event_members import event_members_api
+    from app.api.event_categories import event_categories_api
+    from app.api.event_expenses import event_expenses_api
+    from app.api.event_dashboard import event_dashboard_api
+    from app.api.event_settlements import event_settlements_api
+    from app.api.event_export import event_export_api
 
     api_bp.register_blueprint(auth_api, url_prefix='/auth')
     api_bp.register_blueprint(expenses_api, url_prefix='/expenses')
@@ -35,4 +42,14 @@ def register_api(app):
     api_bp.register_blueprint(settings_api, url_prefix='/settings')
     api_bp.register_blueprint(admin_api, url_prefix='/admin')
 
+    # Event module blueprints
+    api_bp.register_blueprint(events_api, url_prefix='/events')
+    events_api.register_blueprint(event_members_api, url_prefix='/<int:event_id>/members')
+    events_api.register_blueprint(event_categories_api, url_prefix='/<int:event_id>/categories')
+    events_api.register_blueprint(event_expenses_api, url_prefix='/<int:event_id>/expenses')
+    events_api.register_blueprint(event_dashboard_api, url_prefix='/<int:event_id>/dashboard')
+    events_api.register_blueprint(event_settlements_api, url_prefix='/<int:event_id>/settlements')
+    events_api.register_blueprint(event_export_api, url_prefix='/<int:event_id>/export')
+
     app.register_blueprint(api_bp)
+

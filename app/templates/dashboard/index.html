@@ -24,7 +24,7 @@
                 </button>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400">Total Balance</p>
-            <p id="total-balance" class="text-lg font-bold text-gray-900 dark:text-white">-</p>
+            <p id="total-balance" class="text-lg font-bold text-gray-900 dark:text-white">••••••</p>
         </div>
 
         <div class="card p-4">
@@ -40,7 +40,7 @@
                 </button>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400">Monthly Expenses</p>
-            <p id="monthly-expenses" class="text-lg font-bold text-gray-900 dark:text-white">-</p>
+            <p id="monthly-expenses" class="text-lg font-bold text-gray-900 dark:text-white">••••••</p>
         </div>
 
         <div class="card p-4">
@@ -56,7 +56,7 @@
                 </button>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400">Monthly Income</p>
-            <p id="monthly-income" class="text-lg font-bold text-gray-900 dark:text-white">-</p>
+            <p id="monthly-income" class="text-lg font-bold text-gray-900 dark:text-white">••••••</p>
         </div>
 
         <div class="card p-4">
@@ -72,7 +72,7 @@
                 </button>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400">Savings Rate</p>
-            <p id="savings-rate" class="text-lg font-bold text-gray-900 dark:text-white">-</p>
+            <p id="savings-rate" class="text-lg font-bold text-gray-900 dark:text-white">••••••</p>
         </div>
     </div>
 
@@ -132,6 +132,12 @@ let summaryData = null;
 let chartsData = null;
 
 document.addEventListener('DOMContentLoaded', function() {
+    // Reset dashboard visibility preferences so amounts default to hidden (••••••) on page load
+    Object.keys(localStorage).forEach(key => {
+        if (key.startsWith('eye_dash_')) {
+            localStorage.removeItem(key);
+        }
+    });
     setPageTitle('Dashboard');
     loadDashboard();
 });
@@ -150,7 +156,6 @@ async function loadDashboard() {
         renderSummary();
         renderCharts();
         renderInsights(insightsResult.data);
-        initAmountVisibility();  // Apply eye button state after data is rendered
     } catch (e) {
         console.error('Failed to load dashboard:', e);
         showFlash('Failed to load dashboard', 'error');
@@ -158,10 +163,28 @@ async function loadDashboard() {
 }
 
 function renderSummary() {
-    document.getElementById('total-balance').textContent = formatCurrency(summaryData.total_balance);
-    document.getElementById('monthly-expenses').textContent = formatCurrency(summaryData.monthly_expenses);
-    document.getElementById('monthly-income').textContent = formatCurrency(summaryData.monthly_income);
-    document.getElementById('savings-rate').textContent = `${summaryData.savings_rate}%`;
+    const items = [
+        { id: 'total-balance', eyeId: 'dash_balance', val: formatCurrency(summaryData.total_balance) },
+        { id: 'monthly-expenses', eyeId: 'dash_expenses', val: formatCurrency(summaryData.monthly_expenses) },
+        { id: 'monthly-income', eyeId: 'dash_income', val: formatCurrency(summaryData.monthly_income) },
+        { id: 'savings-rate', eyeId: 'dash_savings', val: `${summaryData.savings_rate}%` },
+    ];
+
+    items.forEach(item => {
+        const el = document.getElementById(item.id);
+        if (el) {
+            el.dataset.original = item.val;
+            const btn = document.querySelector(`button[data-eye-id="${item.eyeId}"]`);
+            const isHidden = btn ? isEyeHidden(btn) : true;
+            el.textContent = isHidden ? '••••••' : item.val;
+            if (btn) {
+                const openIcon = btn.querySelector('.eye-open');
+                const closedIcon = btn.querySelector('.eye-closed');
+                if (openIcon) openIcon.classList.toggle('hidden', isHidden);
+                if (closedIcon) closedIcon.classList.toggle('hidden', !isHidden);
+            }
+        }
+    });
 }
 
 function renderCharts() {

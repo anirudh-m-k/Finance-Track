@@ -31,6 +31,21 @@ DEFAULT_RECURRING_CATEGORIES = [
     {'name': 'Other', 'icon': 'more-horizontal', 'color': '#94a3b8'},
 ]
 
+DEFAULT_EVENT_CATEGORIES = [
+    {'name': 'Accommodation', 'icon': 'home', 'color': '#8b5cf6'},
+    {'name': 'Food & Dining', 'icon': 'utensils', 'color': '#f59e0b'},
+    {'name': 'Transport', 'icon': 'car', 'color': '#3b82f6'},
+    {'name': 'Activities', 'icon': 'zap', 'color': '#22c55e'},
+    {'name': 'Shopping', 'icon': 'shopping-bag', 'color': '#ec4899'},
+    {'name': 'Drinks & Nightlife', 'icon': 'wine', 'color': '#a855f7'},
+    {'name': 'Fuel', 'icon': 'fuel', 'color': '#ef4444'},
+    {'name': 'Medical', 'icon': 'heart-pulse', 'color': '#06b6d4'},
+    {'name': 'Miscellaneous', 'icon': 'more-horizontal', 'color': '#94a3b8'},
+]
+
+EVENT_STATUSES = ['planning', 'active', 'completed', 'archived']
+SPLIT_TYPES = ['equal', 'custom', 'percentage']
+
 PAYMENT_METHODS = [
     'Cash',
     'Credit Card',

@@ -43,11 +43,46 @@ def create_backup():
     return backup_path
 
 
+def ensure_db_schema():
+    """Ensure all required tables and columns exist in the database after startup or backup restore."""
+    from app.extensions import db
+    from app.models import (
+        User, Category, Account, Expense, Income, RecurringTransaction,
+        Budget, Goal, GoalContribution, SavingsPot, SavingsPotTransaction,
+        Notification, Setting, AuditLog, ReportsCache, EventCategory,
+        EventMember, EventExpenseSplit, EventSettlement, EventExpense,
+        Event, EventParticipation, EventJoinCode
+    )
+    from sqlalchemy import text, inspect
+
+    # 1. Create any missing tables (e.g. events, event_members, etc.)
+    db.create_all()
+
+    # 2. Check & add missing columns on existing tables for old backup compatibility
+    try:
+        inspector = inspect(db.engine)
+        if 'event_members' in inspector.get_table_names():
+            cols = [c['name'] for c in inspector.get_columns('event_members')]
+            if 'linked_user_id' not in cols:
+                with db.engine.connect() as conn:
+                    conn.execute(text('ALTER TABLE event_members ADD COLUMN linked_user_id VARCHAR(36) REFERENCES users(id)'))
+                    conn.commit()
+
+        if 'event_expenses' in inspector.get_table_names():
+            cols = [c['name'] for c in inspector.get_columns('event_expenses')]
+            if 'description' not in cols:
+                with db.engine.connect() as conn:
+                    conn.execute(text('ALTER TABLE event_expenses ADD COLUMN description TEXT'))
+                    conn.commit()
+    except Exception as e:
+        print(f'Warning during schema migration: {e}')
+
+
 def restore_backup(uploaded_file_path):
     """Restore database from an uploaded backup file.
 
     Validates the file is a valid SQLite database with the expected schema,
-    creates a safety backup of the current DB, then replaces it.
+    creates a safety backup of the current DB, replaces it, and migrates missing tables/columns.
 
     Args:
         uploaded_file_path: Path to the uploaded .db file
@@ -96,12 +131,17 @@ def restore_backup(uploaded_file_path):
     # Replace the current database with the backup
     try:
         shutil.copy2(uploaded_file_path, db_path)
+
+        # Auto-create missing tables & columns for old backup compatibility
+        ensure_db_schema()
+
         return True, "Backup restored successfully"
     except Exception as e:
         # Try to restore from safety backup
         if safety_backup and os.path.exists(safety_backup):
             try:
                 shutil.copy2(safety_backup, db_path)
+                ensure_db_schema()
             except Exception:
                 pass
         return False, f"Failed to restore backup: {str(e)}"

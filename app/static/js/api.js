@@ -110,6 +110,76 @@ class ApiClient {
         }
         return this.request(endpoint, options);
     }
+
+    get token() {
+        return this.getToken();
+    }
+
+    async upload(endpoint, formData, method = 'POST') {
+        const token = this.getToken();
+        const headers = {};
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        const response = await fetch(`${this.baseUrl}${endpoint}`, {
+            method: method,
+            headers,
+            body: formData
+        });
+
+        if (response.status === 401) {
+            this.removeToken();
+            if (!window.location.pathname.match(/^\/(login|register|forgot-password|)$/)) {
+                window.location.href = '/login';
+            }
+            throw new Error('Unauthorized');
+        }
+
+        const data = await response.json();
+        if (!response.ok) {
+            throw { status: response.status, ...data };
+        }
+        return data;
+    }
+
+    async downloadFile(endpoint) {
+        const token = this.getToken();
+        const headers = {};
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        const response = await fetch(`${this.baseUrl}${endpoint}`, {
+            method: 'GET',
+            headers
+        });
+
+        if (response.status === 401) {
+            this.removeToken();
+            if (!window.location.pathname.match(/^\/(login|register|forgot-password|)$/)) {
+                window.location.href = '/login';
+            }
+            throw new Error('Unauthorized');
+        }
+
+        if (!response.ok) {
+            const data = await response.json().catch(() => ({}));
+            throw new Error(data?.error?.message || 'Download failed');
+        }
+
+        const blob = await response.blob();
+        let filename = null;
+        const disposition = response.headers.get('content-disposition');
+        if (disposition) {
+            const match = disposition.match(/filename\*?=(?:UTF-8'')?["']?([^"';]+)["']?/i);
+            if (match && match[1]) {
+                filename = decodeURIComponent(match[1]);
+            }
+        }
+
+        return { blob, filename };
+    }
 }
 
 // Global API client instance
