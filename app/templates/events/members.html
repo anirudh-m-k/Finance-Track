@@ -7,8 +7,11 @@
   <!-- Header -->
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div class="flex items-center gap-4">
-      <a href="/events/{{ event_id }}" class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
-        <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+      <a href="/events/{{ event_id }}"
+        class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+        <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+        </svg>
       </a>
       <div>
         <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Event Members</h1>
@@ -17,11 +20,16 @@
     </div>
     <div class="flex items-center gap-2 flex-wrap">
       <button onclick="openInviteModal()" class="btn-secondary flex items-center gap-2 text-sm">
-        <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+        <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+        </svg>
         Invite Code
       </button>
       <button onclick="openAddMemberModal()" class="btn-primary flex items-center gap-2 text-sm">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+        </svg>
         Add Member
       </button>
     </div>
@@ -34,35 +42,41 @@
 </div>
 
 <!-- Add/Edit Member Modal -->
-<div id="memberModal" class="hidden fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-  <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
+<div id="memberModal"
+  class="hidden fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+  <div
+    class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
     <div class="flex justify-between items-center">
       <h3 id="modalTitle" class="text-lg font-bold text-gray-900 dark:text-white">Add New Member</h3>
       <button onclick="closeMemberModal()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
       </button>
     </div>
-    
+
     <form id="memberForm" class="space-y-4">
       <input type="hidden" id="editMemberId" value="">
       <div>
         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Member Name *</label>
-        <input type="text" id="memberName" class="input-field" placeholder="e.g. Aiswarya" required>
+        <input type="text" id="memberName" class="input-field" placeholder="e.g. Name" required>
       </div>
       <div>
         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nickname (optional)</label>
-        <input type="text" id="memberNickname" class="input-field" placeholder="e.g. Aishu">
+        <input type="text" id="memberNickname" class="input-field" placeholder="e.g. Name">
       </div>
       <div>
         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Color Accent</label>
         <div class="flex items-center gap-3">
-          <input type="color" id="memberColor" value="#6366f1" class="w-10 h-10 rounded-lg cursor-pointer border-0 bg-transparent">
+          <input type="color" id="memberColor" value="#6366f1"
+            class="w-10 h-10 rounded-lg cursor-pointer border-0 bg-transparent">
           <span class="text-xs text-gray-500 dark:text-gray-400">Used for charts and badges</span>
         </div>
       </div>
       <div class="flex items-center gap-2 pt-1">
         <input type="checkbox" id="memberIsOrganizer" class="w-4 h-4 text-primary-600 rounded">
-        <label for="memberIsOrganizer" class="text-sm text-gray-700 dark:text-gray-300 cursor-pointer">Mark as Event Organizer</label>
+        <label for="memberIsOrganizer" class="text-sm text-gray-700 dark:text-gray-300 cursor-pointer">Mark as Event
+          Organizer</label>
       </div>
 
       <div class="flex justify-end gap-3 pt-3 border-t border-gray-200 dark:border-gray-700">
@@ -74,30 +88,46 @@
 </div>
 
 <!-- Invite / Join Code Modal -->
-<div id="inviteModal" class="hidden fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-  <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
+<div id="inviteModal"
+  class="hidden fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+  <div
+    class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
     <div class="flex justify-between items-center">
       <h3 class="text-lg font-bold text-gray-900 dark:text-white">Invite Members to Event</h3>
       <button onclick="closeInviteModal()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
       </button>
     </div>
 
-    <p class="text-sm text-gray-500 dark:text-gray-400">Share this 6-character code with other users to let them join this event from their accounts.</p>
+    <p class="text-sm text-gray-500 dark:text-gray-400">Share this 6-character code with other users to let them join
+      this event from their accounts.</p>
 
-    <div id="inviteCodeContainer" class="p-4 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-700/50 rounded-xl text-center space-y-2">
-      <p class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">Active Join Code</p>
+    <div id="inviteCodeContainer"
+      class="p-4 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-700/50 rounded-xl text-center space-y-2">
+      <p class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">Active Join Code
+      </p>
       <div class="flex items-center justify-center gap-3">
-        <span id="activeInviteCode" class="font-mono text-3xl font-bold text-indigo-700 dark:text-indigo-300 tracking-widest">—</span>
-        <button onclick="copyInviteCode()" class="p-2 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-800/40 rounded-lg transition-colors" title="Copy Code">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+        <span id="activeInviteCode"
+          class="font-mono text-3xl font-bold text-indigo-700 dark:text-indigo-300 tracking-widest">—</span>
+        <button onclick="copyInviteCode()"
+          class="p-2 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-800/40 rounded-lg transition-colors"
+          title="Copy Code">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
         </button>
       </div>
     </div>
 
     <div class="flex justify-between items-center pt-2">
       <button onclick="generateNewInviteCode()" class="btn-secondary text-sm flex items-center gap-1.5">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
         Generate New Code
       </button>
       <button onclick="closeInviteModal()" class="btn-primary text-sm">Done</button>
@@ -108,66 +138,66 @@
 
 {% block scripts %}
 <script>
-const EVENT_ID = {{ event_id }};
-let allMembers = [];
+  const EVENT_ID = {{ event_id }};
+  let allMembers = [];
 
-async function init() {
-  const eventRes = await api.get(`/events/${EVENT_ID}`);
-  if (eventRes.success) {
-    document.getElementById('event-name-sub').textContent = eventRes.data.name;
-    if (eventRes.data.join_code) {
-      document.getElementById('activeInviteCode').textContent = eventRes.data.join_code;
-    }
-  }
-  loadMembers();
-
-  document.getElementById('memberForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const editId = document.getElementById('editMemberId').value;
-    const name = document.getElementById('memberName').value.trim();
-    const nickname = document.getElementById('memberNickname').value.trim() || null;
-    const color = document.getElementById('memberColor').value;
-    const is_organizer = document.getElementById('memberIsOrganizer').checked;
-
-    if (!name) return;
-
-    const payload = { name, nickname, color, is_organizer };
-    const btn = document.getElementById('btnSaveMember');
-    btn.disabled = true;
-
-    try {
-      if (editId) {
-        await api.put(`/events/${EVENT_ID}/members/${editId}`, payload);
-        showToast('Member updated', 'success');
-      } else {
-        await api.post(`/events/${EVENT_ID}/members`, payload);
-        showToast('Member added', 'success');
+  async function init() {
+    const eventRes = await api.get(`/events/${EVENT_ID}`);
+    if (eventRes.success) {
+      document.getElementById('event-name-sub').textContent = eventRes.data.name;
+      if (eventRes.data.join_code) {
+        document.getElementById('activeInviteCode').textContent = eventRes.data.join_code;
       }
-      closeMemberModal();
-      loadMembers();
-    } catch(err) {
-      showToast(err.message || 'Error saving member', 'error');
-    } finally {
-      btn.disabled = false;
     }
-  });
-}
+    loadMembers();
 
-async function loadMembers() {
-  try {
-    const res = await api.get(`/events/${EVENT_ID}/members`);
-    allMembers = res.data || [];
-    const grid = document.getElementById('membersGrid');
-    
-    if (!allMembers.length) {
-      grid.innerHTML = '<div class="col-span-full card p-8 text-center text-gray-500 dark:text-gray-400">No members added yet</div>';
-      return;
-    }
+    document.getElementById('memberForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('editMemberId').value;
+      const name = document.getElementById('memberName').value.trim();
+      const nickname = document.getElementById('memberNickname').value.trim() || null;
+      const color = document.getElementById('memberColor').value;
+      const is_organizer = document.getElementById('memberIsOrganizer').checked;
 
-    grid.innerHTML = allMembers.map(m => {
-      const initials = m.name.substring(0, 2).toUpperCase();
-      const isLinked = !!m.linked_user_id;
-      return `
+      if (!name) return;
+
+      const payload = { name, nickname, color, is_organizer };
+      const btn = document.getElementById('btnSaveMember');
+      btn.disabled = true;
+
+      try {
+        if (editId) {
+          await api.put(`/events/${EVENT_ID}/members/${editId}`, payload);
+          showToast('Member updated', 'success');
+        } else {
+          await api.post(`/events/${EVENT_ID}/members`, payload);
+          showToast('Member added', 'success');
+        }
+        closeMemberModal();
+        loadMembers();
+      } catch (err) {
+        showToast(err.message || 'Error saving member', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+
+  async function loadMembers() {
+    try {
+      const res = await api.get(`/events/${EVENT_ID}/members`);
+      allMembers = res.data || [];
+      const grid = document.getElementById('membersGrid');
+
+      if (!allMembers.length) {
+        grid.innerHTML = '<div class="col-span-full card p-8 text-center text-gray-500 dark:text-gray-400">No members added yet</div>';
+        return;
+      }
+
+      grid.innerHTML = allMembers.map(m => {
+        const initials = m.name.substring(0, 2).toUpperCase();
+        const isLinked = !!m.linked_user_id;
+        return `
         <div class="card p-5 flex flex-col justify-between hover:shadow-lg transition-all duration-200 border border-gray-200 dark:border-gray-700/80 bg-white dark:bg-gray-800">
           <div class="flex items-center gap-3.5">
             <div class="w-12 h-12 rounded-full flex items-center justify-center text-white font-bold text-base shadow-sm flex-shrink-0 relative ring-2 ring-white/20" style="background-color: ${m.color || '#6366f1'}">
@@ -199,88 +229,88 @@ async function loadMembers() {
           </div>
         </div>
       `;
-    }).join('');
+      }).join('');
 
-  } catch (e) {
-    console.error(e);
+    } catch (e) {
+      console.error(e);
+    }
   }
-}
 
-function openAddMemberModal() {
-  document.getElementById('editMemberId').value = '';
-  document.getElementById('modalTitle').textContent = 'Add New Member';
-  document.getElementById('memberName').value = '';
-  document.getElementById('memberNickname').value = '';
-  document.getElementById('memberColor').value = '#6366f1';
-  document.getElementById('memberIsOrganizer').checked = false;
-  document.getElementById('memberModal').classList.remove('hidden');
-}
+  function openAddMemberModal() {
+    document.getElementById('editMemberId').value = '';
+    document.getElementById('modalTitle').textContent = 'Add New Member';
+    document.getElementById('memberName').value = '';
+    document.getElementById('memberNickname').value = '';
+    document.getElementById('memberColor').value = '#6366f1';
+    document.getElementById('memberIsOrganizer').checked = false;
+    document.getElementById('memberModal').classList.remove('hidden');
+  }
 
-function editMember(id) {
-  const m = allMembers.find(x => x.id === id);
-  if (!m) return;
-  document.getElementById('editMemberId').value = m.id;
-  document.getElementById('modalTitle').textContent = 'Edit Member';
-  document.getElementById('memberName').value = m.name;
-  document.getElementById('memberNickname').value = m.nickname || '';
-  document.getElementById('memberColor').value = m.color || '#6366f1';
-  document.getElementById('memberIsOrganizer').checked = m.is_organizer || false;
-  document.getElementById('memberModal').classList.remove('hidden');
-}
+  function editMember(id) {
+    const m = allMembers.find(x => x.id === id);
+    if (!m) return;
+    document.getElementById('editMemberId').value = m.id;
+    document.getElementById('modalTitle').textContent = 'Edit Member';
+    document.getElementById('memberName').value = m.name;
+    document.getElementById('memberNickname').value = m.nickname || '';
+    document.getElementById('memberColor').value = m.color || '#6366f1';
+    document.getElementById('memberIsOrganizer').checked = m.is_organizer || false;
+    document.getElementById('memberModal').classList.remove('hidden');
+  }
 
-function closeMemberModal() {
-  document.getElementById('memberModal').classList.add('hidden');
-}
+  function closeMemberModal() {
+    document.getElementById('memberModal').classList.add('hidden');
+  }
 
-async function deleteMember(id) {
-  if (!confirm('Remove this member? Cannot remove if they have existing expenses.')) return;
-  try {
-    const res = await api.delete(`/events/${EVENT_ID}/members/${id}`);
+  async function deleteMember(id) {
+    if (!confirm('Remove this member? Cannot remove if they have existing expenses.')) return;
+    try {
+      const res = await api.delete(`/events/${EVENT_ID}/members/${id}`);
+      if (res.success) {
+        showToast('Member removed', 'success');
+        loadMembers();
+      } else {
+        showToast(res.error?.message || 'Error removing member', 'error');
+      }
+    } catch (e) {
+      showToast('Cannot remove member with existing expenses', 'error');
+    }
+  }
+
+  async function openInviteModal() {
+    document.getElementById('inviteModal').classList.remove('hidden');
+    const res = await api.get(`/events/${EVENT_ID}/join-codes`);
+    if (res.success && res.data.length) {
+      const active = res.data.find(c => c.is_active);
+      if (active) {
+        document.getElementById('activeInviteCode').textContent = active.code;
+        return;
+      }
+    }
+    generateNewInviteCode();
+  }
+
+  function closeInviteModal() {
+    document.getElementById('inviteModal').classList.add('hidden');
+  }
+
+  async function generateNewInviteCode() {
+    const res = await api.post(`/events/${EVENT_ID}/join-codes`, { max_uses: 10 });
     if (res.success) {
-      showToast('Member removed', 'success');
-      loadMembers();
+      document.getElementById('activeInviteCode').textContent = res.data.code;
+      showToast('New join code generated!', 'success');
     } else {
-      showToast(res.error?.message || 'Error removing member', 'error');
-    }
-  } catch (e) {
-    showToast('Cannot remove member with existing expenses', 'error');
-  }
-}
-
-async function openInviteModal() {
-  document.getElementById('inviteModal').classList.remove('hidden');
-  const res = await api.get(`/events/${EVENT_ID}/join-codes`);
-  if (res.success && res.data.length) {
-    const active = res.data.find(c => c.is_active);
-    if (active) {
-      document.getElementById('activeInviteCode').textContent = active.code;
-      return;
+      showToast(res.error?.message || 'Failed to generate join code', 'error');
     }
   }
-  generateNewInviteCode();
-}
 
-function closeInviteModal() {
-  document.getElementById('inviteModal').classList.add('hidden');
-}
-
-async function generateNewInviteCode() {
-  const res = await api.post(`/events/${EVENT_ID}/join-codes`, { max_uses: 10 });
-  if (res.success) {
-    document.getElementById('activeInviteCode').textContent = res.data.code;
-    showToast('New join code generated!', 'success');
-  } else {
-    showToast(res.error?.message || 'Failed to generate join code', 'error');
+  function copyInviteCode() {
+    const code = document.getElementById('activeInviteCode').textContent;
+    if (code && code !== '—') {
+      navigator.clipboard.writeText(code).then(() => showToast('Join code copied to clipboard!', 'success'));
+    }
   }
-}
 
-function copyInviteCode() {
-  const code = document.getElementById('activeInviteCode').textContent;
-  if (code && code !== '—') {
-    navigator.clipboard.writeText(code).then(() => showToast('Join code copied to clipboard!', 'success'));
-  }
-}
-
-init();
+  init();
 </script>
 {% endblock %}
