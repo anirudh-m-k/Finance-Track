@@ -259,6 +259,50 @@ function formatDate(dateStr, format = 'short') {
     return date.toLocaleDateString('en-IN');
 }
 
+// Compress an image client-side (canvas -> JPEG) to reduce upload size.
+// Returns a Promise<Blob>. Original pixels are kept up to maxDimension;
+// larger images are downscaled so clarity is preserved on screen.
+async function compressImage(file, { maxDimension = 2560, quality = 0.9 } = {}) {
+    if (!file || !file.type.startsWith('image/')) {
+        return file;
+    }
+
+    const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+    });
+
+    const img = await new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error('Failed to load image'));
+        image.src = dataUrl;
+    });
+
+    const scale = Math.min(1, maxDimension / Math.max(img.width, img.height));
+    const width = Math.round(img.width * scale);
+    const height = Math.round(img.height * scale);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, width, height);
+
+    return new Promise((resolve, reject) => {
+        canvas.toBlob((blob) => {
+            if (blob) {
+                const compressed = new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+                resolve(compressed);
+            } else {
+                resolve(file);
+            }
+        }, 'image/jpeg', quality);
+    });
+}
+
 // Debounce function
 function debounce(func, wait) {
     let timeout;

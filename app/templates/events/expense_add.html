@@ -277,6 +277,7 @@ async function init() {
     }
 
     const btn = document.getElementById('btn-save');
+    const originalLabel = btn.textContent;
     btn.disabled = true;
     btn.textContent = 'Saving...';
 
@@ -294,10 +295,15 @@ async function init() {
 
       const fileInput = document.getElementById('receipt_file');
       if (fileInput && fileInput.files[0]) {
-        formData.append('receipt_file', fileInput.files[0]);
+        const compressed = await compressImage(fileInput.files[0]);
+        formData.append('receipt_file', compressed, compressed.name);
       }
 
-      const resData = await api.upload(`/events/${EVENT_ID}/expenses`, formData, 'POST');
+      const resData = await api.upload(`/events/${EVENT_ID}/expenses`, formData, 'POST', {
+        onProgress: (pct) => {
+          btn.textContent = pct < 100 ? `Uploading... ${pct}%` : 'Saving...';
+        },
+      });
 
       showToast('Expense saved successfully!', 'success');
       setTimeout(() => { window.location.href = `/events/${EVENT_ID}/expenses`; }, 600);
@@ -305,7 +311,7 @@ async function init() {
       console.error('Expense save error:', err);
       showToast(err?.error?.message || err?.message || 'Failed to save expense', 'error');
       btn.disabled = false;
-      btn.textContent = 'Save Expense';
+      btn.textContent = originalLabel;
     }
   });
 }
