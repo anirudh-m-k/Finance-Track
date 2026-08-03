@@ -115,32 +115,56 @@ class ApiClient {
         return this.getToken();
     }
 
-    async upload(endpoint, formData, method = 'POST') {
+    async upload(endpoint, formData, method = 'POST', options = {}) {
         const token = this.getToken();
-        const headers = {};
-        if (token) {
-            headers['Authorization'] = `Bearer ${token}`;
-        }
+        const { onProgress, timeout = 180000 } = options;
 
-        const response = await fetch(`${this.baseUrl}${endpoint}`, {
-            method: method,
-            headers,
-            body: formData
-        });
+        return new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open(method, `${this.baseUrl}${endpoint}`);
+            xhr.timeout = timeout;
 
-        if (response.status === 401) {
-            this.removeToken();
-            if (!window.location.pathname.match(/^\/(login|register|forgot-password|)$/)) {
-                window.location.href = '/login';
+            if (token) {
+                xhr.setRequestHeader('Authorization', `Bearer ${token}`);
             }
-            throw new Error('Unauthorized');
-        }
 
-        const data = await response.json();
-        if (!response.ok) {
-            throw { status: response.status, ...data };
-        }
-        return data;
+            if (onProgress && xhr.upload) {
+                xhr.upload.addEventListener('progress', (e) => {
+                    if (e.lengthComputable) {
+                        onProgress(Math.round((e.loaded / e.total) * 100));
+                    }
+                });
+            }
+
+            xhr.onload = () => {
+                if (xhr.status === 401) {
+                    this.removeToken();
+                    if (!window.location.pathname.match(/^\/(login|register|forgot-password|)$/)) {
+                        window.location.href = '/login';
+                    }
+                    reject(new Error('Unauthorized'));
+                    return;
+                }
+
+                let data = {};
+                try {
+                    data = JSON.parse(xhr.responseText);
+                } catch (err) {
+                    data = {};
+                }
+
+                if (xhr.status >= 200 && xhr.status < 300) {
+                    resolve(data);
+                } else {
+                    reject({ status: xhr.status, ...data });
+                }
+            };
+
+            xhr.onerror = () => reject({ status: 0, error: { message: 'Network error. Please check your connection.' } });
+            xhr.ontimeout = () => reject({ status: 0, error: { message: 'Upload timed out. Please try again.' } });
+
+            xhr.send(formData);
+        });
     }
 
     async downloadFile(endpoint) {

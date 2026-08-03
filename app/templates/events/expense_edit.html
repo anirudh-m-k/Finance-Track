@@ -275,6 +275,7 @@ async function init() {
     }
 
     const btn = document.getElementById('btn-save');
+    const originalLabel = btn.textContent;
     btn.disabled = true;
     btn.textContent = 'Updating...';
 
@@ -292,17 +293,22 @@ async function init() {
 
       const fileInput = document.getElementById('receipt_file');
       if (fileInput && fileInput.files[0]) {
-        formData.append('receipt_file', fileInput.files[0]);
+        const compressed = await compressImage(fileInput.files[0]);
+        formData.append('receipt_file', compressed, compressed.name);
       }
 
-      const resData = await api.upload(`/events/${EVENT_ID}/expenses/${EXPENSE_ID}`, formData, 'PUT');
+      const resData = await api.upload(`/events/${EVENT_ID}/expenses/${EXPENSE_ID}`, formData, 'PUT', {
+        onProgress: (pct) => {
+          btn.textContent = pct < 100 ? `Uploading... ${pct}%` : 'Updating...';
+        },
+      });
 
       showToast('Expense updated successfully!', 'success');
       setTimeout(() => { window.location.href = `/events/${EVENT_ID}/expenses`; }, 600);
     } catch(err) {
       showToast(err?.error?.message || err?.message || 'Failed to update expense', 'error');
       btn.disabled = false;
-      btn.textContent = 'Update Expense';
+      btn.textContent = originalLabel;
     }
   });
 }
