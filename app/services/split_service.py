@@ -31,6 +31,10 @@ class SplitService:
             return
 
         if expense.split_type == 'equal':
+            if split_data:
+                member_ids = [int(item.get('member_id')) for item in split_data]
+                if not member_ids:
+                    member_ids = [m.id for m in members]
             amounts = SplitService.calculate_equal_splits(expense.amount, member_ids)
             for mid, amt in zip(member_ids, amounts):
                 split = EventExpenseSplit(
