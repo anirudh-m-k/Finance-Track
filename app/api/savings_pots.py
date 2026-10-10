@@ -62,10 +62,23 @@ def create_pot(current_user):
     if not data:
         return jsonify({'success': False, 'error': {'code': 'INVALID_INPUT', 'message': 'Request body is required'}}), 400
 
+    # Optional target_amount (planned save amount) — nullable, validated if provided
+    target_amount = data.get('target_amount')
+    if target_amount is not None and target_amount != '':
+        try:
+            target_amount = float(target_amount)
+            if target_amount <= 0:
+                return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': 'Target amount must be positive'}}), 400
+        except (ValueError, TypeError):
+            return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': 'Invalid target amount'}}), 400
+    else:
+        target_amount = None
+
     pot = SavingsPot(
         user_id=current_user.id,
         name=data.get('name', ''),
         description=data.get('description'),
+        target_amount=target_amount,
         icon=data.get('icon'),
         color=data.get('color'),
     )
@@ -198,6 +211,18 @@ def update_pot(current_user, pot_id):
     for field in ['name', 'description', 'icon', 'color']:
         if field in data:
             setattr(pot, field, data[field])
+    if 'target_amount' in data:
+        val = data.get('target_amount')
+        if val is None or val == '':
+            pot.target_amount = None
+        else:
+            try:
+                num = float(val)
+                if num <= 0:
+                    return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': 'Target amount must be positive'}}), 400
+                pot.target_amount = num
+            except (ValueError, TypeError):
+                return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': 'Invalid target amount'}}), 400
     db.session.commit()
     return jsonify({'success': True, 'data': pot.to_dict(), 'message': 'Savings pot updated'}), 200
 

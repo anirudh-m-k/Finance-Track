@@ -27,6 +27,15 @@
                 <textarea name="description" rows="3" class="input-field"></textarea>
             </div>
 
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Planned Amount <span class="text-gray-400 font-normal">(optional)</span></label>
+                <div class="relative">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">₹</span>
+                    <input type="number" name="target_amount" step="0.01" min="0.01" placeholder="e.g., 5000 — how much you plan to save" class="input-field pl-8">
+                </div>
+                <p class="text-xs text-gray-500 mt-1">How much you intend to save. Displayed on the pot card on hover; click to edit inline. Leave empty to clear.</p>
+            </div>
+
             <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
                 <a href="/savings-pots" class="btn-secondary">Cancel</a>
                 <button type="submit" class="btn-primary">
@@ -55,6 +64,7 @@ async function loadPot() {
         const form = document.querySelector('form');
         form.name.value = pot.name;
         form.description.value = pot.description || '';
+        form.target_amount.value = pot.target_amount != null ? pot.target_amount : '';
     } catch (e) {
         showFlash('Failed to load pot', 'error');
         setTimeout(() => window.location.href = '/savings-pots', 1000);
@@ -65,10 +75,13 @@ async function handleSubmit(e) {
     e.preventDefault();
     const form = e.target;
     try {
-        await api.put(`/savings-pots/${potId}`, {
+        const payload = {
             name: form.name.value.trim(),
             description: form.description.value || null,
-        });
+        };
+        const ta = form.target_amount.value.trim();
+        payload.target_amount = ta === '' ? null : parseFloat(ta);
+        await api.put(`/savings-pots/${potId}`, payload);
         showFlash('Savings pot updated!', 'success');
         setTimeout(() => window.location.href = '/savings-pots', 500);
     } catch (error) {

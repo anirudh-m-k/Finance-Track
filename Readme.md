@@ -541,6 +541,7 @@ erDiagram
         string name "Max 200"
         text description
         decimal balance "12,2, default 0"
+        decimal target_amount "12,2, nullable — planned save amount (hover-reveal)"
         string icon
         string color "Hex"
         boolean is_active
@@ -754,9 +755,9 @@ erDiagram
 
 #### `app/models/savings_pot.py` — SavingsPot & SavingsPotTransaction
 - **Tables**: `savings_pots`, `savings_pot_transactions`
-- **Pot Fields**: `user_id`, `name`, `description`, `balance` (default 0), `icon`, `color`, `is_active`, timestamps
+- **Pot Fields**: `user_id`, `name`, `description`, `balance` (default 0), `target_amount` (nullable, planned save amount — hover-reveal on card, `+` when unset, click to inline-edit), `icon`, `color`, `is_active`, timestamps
 - **Transaction Fields**: `pot_id`, `user_id`, `account_id`, `amount`, `type` (deposit/withdrawal), `date`, `notes`, `created_at`
-- **Business Logic**: Deposits decrease account balance and increase pot balance. Withdrawals do the reverse. Deleting a pot optionally refunds the balance to a specified account.
+- **Business Logic**: Deposits decrease account balance and increase pot balance. Withdrawals do the reverse. Deleting a pot optionally refunds the balance to a specified account. `target_amount` is purely informational (does not affect balance); validated `>0` on create/update, `null`/empty clears it. Migration: `a1b2c3d4e5f6_add_target_amount_to_savings_pots.py` (Alembic) + `ensure_db_schema()` fallback `ALTER TABLE savings_pots ADD COLUMN target_amount` for existing DBs/backups.
 
 #### `app/models/notification.py` — Notification
 - **Table**: `notifications`
@@ -834,7 +835,8 @@ erDiagram
 - **Pause/Resume**: Toggles `is_paused` flag.
 - **Skip**: Advances `next_due_date` to the next occurrence without creating a transaction.
 
-#### `app/api/savings_pots.py` — Savings Pots (7 endpoints)
+#### `app/api/savings_pots.py` — Savings Pots (7+1 endpoints)
+- **Create/Update**: `POST /savings-pots` and `PUT /savings-pots/<id>` accept optional `target_amount` (planned save amount, `>0`; `null`/empty clears). Returned in `to_dict()` as `target_amount`.
 - **Deposit**: Deducts from account, increases pot balance.
 - **Withdraw**: Adds to account, decreases pot balance.
 - **Delete**: Soft-deletes pot, optionally refunds balance to an account.
@@ -989,6 +991,9 @@ Special pages:
 - **`dashboard/index.html`**: Summary cards (balance, today's spending, monthly totals, savings rate), charts (expense by category, income sources, weekly trend, monthly comparison), smart insights.
 - **`goals/detail.html`**: Goal detail with contribution history, progress bar, contribute/withdraw actions.
 - **`accounts/detail.html`**: Account detail with transaction history.
+- **`savings-pots/index.html`**: Pot cards with hover-reveal planned amount (`+` when unset, `₹X` when set, left of Edit; click to inline-edit via `PUT /savings-pots/<id>` with `target_amount`), eye-toggle for balance, Deposit/Withdraw/View actions.
+- **`savings-pots/detail.html`**: Header planned amount row (hover-reveal + inline edit + remaining hint `₹Y more to reach planned`), balance eye-toggle, transactions.
+- **`savings-pots/add.html` / `edit.html`**: Optional `target_amount` input (`₹` prefix) — included in `POST`/`PUT` payload, `null` clears.
 - **`reports/index.html`**: Interactive reports with period selectors, charts, CSV export button.
 - **`calendar/index.html`**: Monthly calendar with color-coded events (expenses=red, income=green, recurring=amber, goal deadlines=purple).
 - **`notifications/index.html`**: Notification list with mark-read, mark-all-read, delete actions.
