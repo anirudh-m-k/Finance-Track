@@ -35,11 +35,13 @@ USAGE & COMMAND SYNTAX:
 6. Update & Restart (Stop → Pull → Start):
     python3 service_check.py update
     # OR: python3 service_check.py --update
-    - Description: Stops all services, verifies current branch is 'main'
-      in /home/anirudh/Finance-Track (fallback to repo root), backs up
-      instance/ (DB files), fetches & merges origin/main (ff-only, fallback
-      to pull), restores instance/ from backup to preserve DBs, then starts
-      all services in dependency order.
+    - Description: Stops web app services only (gunicorn→nginx→cloudflared,
+      excludes internet-online-notify.service which is one-shot/boot-only),
+      verifies current branch is 'main' in /home/anirudh/Finance-Track
+      (fallback to repo root), backs up instance/ (DB files), fetches &
+      merges origin/main (ff-only, fallback to pull), restores instance/
+      from backup to preserve DBs, then starts web app services in order
+      (gunicorn→nginx→cloudflared).
 ================================================================================
 """
 import argparse
@@ -273,9 +275,10 @@ def update_and_restart():
         print(f"  Switch to main first: {CYAN}git -C {REPO_PATH} checkout main{RESET}")
         return
 
-    # 2. Stop all services first
-    print(f"\n{BOLD}Phase 1: Stopping all services...{RESET}")
-    stop_all_services()
+    # 2. Stop only web app stack (not the one-shot boot notification)
+    print(f"\n{BOLD}Phase 1: Stopping web application services...{RESET}")
+    for svc_name in reversed(WEB_APP_ORDER):
+        manage_service_action('stop', svc_name)
 
     # 3. Backup instance/ (contains db files) before pull
     instance_path = os.path.join(REPO_PATH, "instance")
@@ -342,11 +345,12 @@ def update_and_restart():
                 print(f"{RED}Failed to restore instance/:{RESET} {e}")
                 print(f"  Backup kept at: {backup_root}")
 
-    # 6. Start all services
-    print(f"\n{BOLD}Phase 3: Starting all services...{RESET}")
+    # 6. Start only web app stack in correct order
+    print(f"\n{BOLD}Phase 3: Starting web application services...{RESET}")
     # Small pause to let filesystem settle
     time.sleep(1)
-    start_all_services()
+    for svc_name in WEB_APP_ORDER:
+        manage_service_action('start', svc_name)
 
     print("\n" + "=" * 60)
     print(f"{GREEN}{BOLD}Update & Restart Completed!{RESET}")
@@ -363,7 +367,7 @@ def menu_loop():
         print(f"  {CYAN}2{RESET}. Action on ALL Services (Start / Stop / Restart All)")
         print(f"  {CYAN}3{RESET}. Restart Entire Web Application (Correct sequence: Gunicorn -> Nginx -> Cloudflared)")
         print(f"  {CYAN}4{RESET}. Refresh Status")
-        print(f"  {CYAN}5{RESET}. Update & Restart (Stop → Pull main excluding instance/ → Start All)")
+        print(f"  {CYAN}5{RESET}. Update & Restart (Stop web app → Pull main excluding instance/ → Start web app)")
         print(f"  {CYAN}0{RESET}. Exit")
 
         choice = input(f"\n{BOLD}Enter choice [0-5]: {RESET}").strip()
@@ -434,7 +438,7 @@ def menu_loop():
             time.sleep(0.5)
 
         elif choice == '5':
-            confirm = input(f"{YELLOW}This will STOP all services, pull origin/main (preserving instance/), then START all. Continue? (y/N): {RESET}").strip().lower()
+            confirm = input(f"{YELLOW}This will STOP web app (gunicorn/nginx/cloudflared), pull origin/main (preserving instance/), then START web app. Continue? (y/N): {RESET}").strip().lower()
             if confirm == 'y':
                 update_and_restart()
             input(f"\n{BOLD}Press Enter to continue...{RESET}")
@@ -491,7 +495,7 @@ def main():
     parser.add_argument(
         "--update",
         action="store_true",
-        help="Stop all, pull origin/main preserving instance/, then start all"
+        help="Stop web app, pull origin/main preserving instance/, then start web app"
     )
 
     args = parser.parse_args()
