@@ -243,11 +243,6 @@ def restart_entire_web_app():
 def update_and_restart():
     """Stop services, pull latest code (excluding instance/), then restart."""
     REPO_PATH = "/home/anirudh/Finance-Track"
-    # Fallback to current script's repo if production path missing (dev machine)
-    if not os.path.isdir(os.path.join(REPO_PATH, ".git")):
-        alt = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-        if os.path.isdir(os.path.join(alt, ".git")):
-            REPO_PATH = alt
 
     print("\n" + "=" * 60)
     print(f"{BOLD}{CYAN}Update & Restart — Pull Latest Code + Restart Stack{RESET}")
