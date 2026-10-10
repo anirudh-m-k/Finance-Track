@@ -291,8 +291,29 @@ def update_and_restart():
     else:
         print(f"{YELLOW}Note:{RESET} No instance/ directory to preserve.")
 
+    # 3b. Stash local changes so pull doesn't fail on dirty/untracked files
+    # Covers: instance/finance_track.db (modified tracked) and any untracked
+    # files like Service-running/service-check.py that would be overwritten.
+    stashed = False
+    try:
+        stash_res = subprocess.run(
+            ["git", "stash", "push", "--include-untracked", "-m", f"fintrack-auto-update-{int(time.time())}"],
+            cwd=REPO_PATH, capture_output=True, text=True
+        )
+        # "No local changes to save" means nothing stashed
+        if stash_res.returncode == 0 and "No local changes" not in stash_res.stdout:
+            stashed = True
+            print(f"{GREEN}Stash:{RESET} local changes stashed (dirty + untracked) for clean pull.")
+        elif stash_res.returncode == 0:
+            print(f"{CYAN}Stash:{RESET} working tree clean, nothing to stash.")
+        else:
+            print(f"{YELLOW}Stash warning:{RESET} {stash_res.stderr.strip() or stash_res.stdout.strip()}")
+    except Exception as e:
+        print(f"{YELLOW}Stash warning:{RESET} {e}")
+
     # 4. Pull latest code
     print(f"\n{BOLD}Phase 2: Pulling latest code from origin/main (preserving instance/)...{RESET}")
+    pull_ok = False
     try:
         # Use fetch + merge to get clearer errors; instance restore happens regardless
         fetch_res = subprocess.run(
@@ -318,6 +339,7 @@ def update_and_restart():
         if pull_res.returncode == 0:
             out = (pull_res.stdout or "").strip()
             print(f"{GREEN}Pull successful:{RESET} {out[:400] if out else 'Already up to date.'}")
+            pull_ok = True
         else:
             print(f"{RED}git pull/merge failed:{RESET}\n{pull_res.stderr.strip() or pull_res.stdout.strip()}")
             raise RuntimeError("pull failed")
@@ -326,7 +348,7 @@ def update_and_restart():
         print(f"{RED}Error during git pull:{RESET} {e}")
         # Continue to restore instance even on failure
     finally:
-        # 5. Restore instance/ from backup (overwrite anything pulled)
+        # 5. Restore instance/ from backup (overwrite anything pulled) — DB preservation
         if backup_root and os.path.isdir(os.path.join(backup_root, "instance")):
             try:
                 import shutil
@@ -339,6 +361,22 @@ def update_and_restart():
             except Exception as e:
                 print(f"{RED}Failed to restore instance/:{RESET} {e}")
                 print(f"  Backup kept at: {backup_root}")
+
+        # 5b. Drop the auto-stash — we already restored instance from backup,
+        # and untracked files like Service-running/service-check.py should stay
+        # at the pulled remote version (not the pre-pull local copy).
+        if stashed:
+            try:
+                drop_res = subprocess.run(
+                    ["git", "stash", "drop"],
+                    cwd=REPO_PATH, capture_output=True, text=True
+                )
+                if drop_res.returncode == 0:
+                    print(f"{GREEN}Stash:{RESET} auto-stash dropped (remote version kept).")
+                else:
+                    print(f"{YELLOW}Stash drop note:{RESET} {drop_res.stderr.strip() or drop_res.stdout.strip()}")
+            except Exception as e:
+                print(f"{YELLOW}Stash drop warning:{RESET} {e}")
 
     # 6. Start only web app stack in correct order
     print(f"\n{BOLD}Phase 3: Starting web application services...{RESET}")
