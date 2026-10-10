@@ -74,6 +74,13 @@ def ensure_db_schema():
                 with db.engine.connect() as conn:
                     conn.execute(text('ALTER TABLE event_expenses ADD COLUMN description TEXT'))
                     conn.commit()
+
+        if 'savings_pots' in inspector.get_table_names():
+            cols = [c['name'] for c in inspector.get_columns('savings_pots')]
+            if 'target_amount' not in cols:
+                with db.engine.connect() as conn:
+                    conn.execute(text('ALTER TABLE savings_pots ADD COLUMN target_amount NUMERIC(12, 2)'))
+                    conn.commit()
     except Exception as e:
         print(f'Warning during schema migration: {e}')
 

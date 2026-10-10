@@ -39,6 +39,27 @@
                     </button>
                     <p id="pot-balance" class="text-3xl font-bold text-gray-900 dark:text-white"></p>
                 </div>
+                <!-- Planned amount — hover-reveal on detail header -->
+                <div id="detail-target-row" class="mt-2 flex items-center gap-2 group/detail">
+                    <span class="text-xs text-gray-500">Planned:</span>
+                    <button id="detail-target-btn" onclick="handleDetailTargetClick()"
+                        class="flex items-center justify-center min-w-[2.5rem] h-6 px-2 rounded-lg border border-dashed border-gray-300 dark:border-gray-600 text-xs font-medium text-gray-600 dark:text-gray-400 hover:border-primary-400 hover:text-primary-600 dark:hover:text-primary-400 transition
+                               opacity-100 md:opacity-0 md:group-hover/detail:opacity-100 focus:opacity-100"
+                        title="Set planned amount — click to edit">+</button>
+                    <div id="detail-target-edit" class="hidden items-center gap-1">
+                        <span class="text-xs text-gray-500">₹</span>
+                        <input id="detail-target-input" type="number" step="0.01" min="0.01" placeholder="0.00"
+                            class="w-28 px-2 py-1 text-xs bg-white dark:bg-surface-dark border border-primary-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 text-gray-900 dark:text-gray-100"
+                            onkeydown="handleDetailTargetKeydown(event)">
+                        <button onclick="saveDetailTarget()" class="p-1 rounded hover:bg-green-100 dark:hover:bg-green-900/20" title="Save">
+                            <svg class="w-4 h-4 text-success" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                        </button>
+                        <button onclick="cancelDetailTarget()" class="p-1 rounded hover:bg-gray-100 dark:hover:bg-surface-dark-hover" title="Cancel">
+                            <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                    <span id="detail-target-remaining" class="hidden text-xs text-gray-500"></span>
+                </div>
             </div>
             <div class="text-right">
                 <p class="text-xs text-gray-500 uppercase tracking-wide">Created</p>
@@ -127,10 +148,86 @@ function renderPot() {
     document.querySelector('#detail-eye-btn .eye-closed').classList.remove('hidden');
     document.getElementById('pot-created').textContent = formatDate(p.created_at);
 
+    // Planned amount button
+    const targetBtn = document.getElementById('detail-target-btn');
+    const remainingEl = document.getElementById('detail-target-remaining');
+    if (p.target_amount != null && Number(p.target_amount) > 0) {
+        targetBtn.textContent = formatCurrency(p.target_amount);
+        targetBtn.title = `Planned: ${formatCurrency(p.target_amount)} — click to edit`;
+        const remaining = Number(p.target_amount) - Number(p.balance);
+        if (remainingEl) {
+            if (remaining > 0) {
+                remainingEl.textContent = `${formatCurrency(remaining)} more to reach planned`;
+                remainingEl.classList.remove('hidden');
+            } else {
+                remainingEl.textContent = 'Planned amount reached ✓';
+                remainingEl.classList.remove('hidden');
+                remainingEl.classList.add('text-success');
+            }
+        }
+    } else {
+        targetBtn.textContent = '+';
+        targetBtn.title = 'Set planned amount — click to add';
+        if (remainingEl) remainingEl.classList.add('hidden');
+    }
+
     const colorIndex = p.id % potColors.length;
     document.getElementById('pot-icon').className = `w-12 h-12 rounded-xl flex items-center justify-center ${potColors[colorIndex]}`;
 
     document.getElementById('pot-edit-btn').href = `/savings-pots/${p.id}/edit`;
+}
+
+function handleDetailTargetClick() {
+    const btn = document.getElementById('detail-target-btn');
+    const editWrap = document.getElementById('detail-target-edit');
+    const input = document.getElementById('detail-target-input');
+    if (!btn || !editWrap || !input) return;
+    const current = potData && potData.target_amount != null ? String(potData.target_amount) : '';
+    btn.classList.add('hidden');
+    editWrap.classList.remove('hidden');
+    editWrap.classList.add('flex');
+    input.value = current;
+    input.focus();
+    input.select();
+}
+function cancelDetailTarget() {
+    const btn = document.getElementById('detail-target-btn');
+    const editWrap = document.getElementById('detail-target-edit');
+    if (!btn || !editWrap) return;
+    editWrap.classList.add('hidden');
+    editWrap.classList.remove('flex');
+    btn.classList.remove('hidden');
+}
+function handleDetailTargetKeydown(e) {
+    if (e.key === 'Enter') { e.preventDefault(); saveDetailTarget(); }
+    else if (e.key === 'Escape') cancelDetailTarget();
+}
+async function saveDetailTarget() {
+    const input = document.getElementById('detail-target-input');
+    if (!input) return;
+    const raw = input.value.trim();
+    const payload = raw === '' ? { target_amount: null } : { target_amount: parseFloat(raw) };
+    if (payload.target_amount !== null && (isNaN(payload.target_amount) || payload.target_amount <= 0)) {
+        showFlash('Planned amount must be a positive number', 'error');
+        return;
+    }
+    input.disabled = true;
+    try {
+        const result = await api.put(`/savings-pots/${potId}`, payload);
+        potData.target_amount = result.data.target_amount;
+        showFlash(payload.target_amount === null ? 'Planned amount cleared' : 'Planned amount saved', 'success');
+        renderPot();
+        cancelDetailTarget();
+        document.getElementById('detail-target-btn').classList.remove('hidden');
+        document.getElementById('detail-target-edit').classList.add('hidden');
+        document.getElementById('detail-target-edit').classList.remove('flex');
+    } catch (error) {
+        showFlash(error.error?.message || 'Failed to save planned amount', 'error');
+        input.disabled = false;
+        input.focus();
+    } finally {
+        input.disabled = false;
+    }
 }
 
 async function loadTransactions(page) {

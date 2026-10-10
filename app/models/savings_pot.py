@@ -10,6 +10,7 @@ class SavingsPot(db.Model):
     name = db.Column(db.String(200), nullable=False)
     description = db.Column(db.Text, nullable=True)
     balance = db.Column(db.Numeric(12, 2), default=0)
+    target_amount = db.Column(db.Numeric(12, 2), nullable=True)
     icon = db.Column(db.String(50), nullable=True)
     color = db.Column(db.String(7), nullable=True)
     is_active = db.Column(db.Boolean, default=True)
@@ -26,6 +27,7 @@ class SavingsPot(db.Model):
             'name': self.name,
             'description': self.description,
             'balance': float(self.balance),
+            'target_amount': float(self.target_amount) if self.target_amount is not None else None,
             'icon': self.icon,
             'color': self.color,
             'is_active': self.is_active,
