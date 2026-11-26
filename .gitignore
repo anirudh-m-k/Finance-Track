@@ -17,3 +17,12 @@ env/
 # Environment
 .env
 .env.local
+
+# Signing material — never commit
+*.jks
+*.keystore
+keystore.properties
+
+# Release binaries belong in GitHub Releases, not git
+*.apk
+*.aab

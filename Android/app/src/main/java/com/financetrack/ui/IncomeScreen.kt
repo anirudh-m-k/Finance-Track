@@ -1,0 +1,241 @@
+package com.financetrack.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.TrendingUp
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.financetrack.data.Income
+import com.financetrack.data.IncomeDraft
+import com.financetrack.ui.theme.FT
+import java.time.LocalDate
+import java.time.YearMonth
+
+private val INCOME_METHODS = listOf("Bank Transfer", "UPI", "Cash", "Cheque", "Wallet")
+
+@Composable
+fun IncomeScreen(vm: AppViewModel, state: UiState) {
+    var showEditor by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Income?>(null) }
+
+    val all = state.data.income
+    val grouped = all.groupBy { runCatching { YearMonth.from(LocalDate.parse(it.date)) }.getOrNull() }
+        .toSortedMap(compareByDescending { it ?: YearMonth.of(1970, 1) })
+
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column {
+                        Text("Income", style = MaterialTheme.typography.headlineMedium)
+                        Text(
+                            "${all.size} entries",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) {
+                        Text(
+                            Fmt.money(all.filter {
+                                runCatching { YearMonth.from(LocalDate.parse(it.date)) }.getOrNull() == YearMonth.now()
+                            }.sumOf { it.amount }),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = FT.Green,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+            }
+
+            if (all.isEmpty()) {
+                item {
+                    Box(Modifier.fillMaxWidth().height(340.dp)) {
+                        EmptyState(
+                            Icons.Outlined.TrendingUp,
+                            "No income yet",
+                            "Log salary, freelance payments and other money coming in.",
+                            actionText = "Add income",
+                            onAction = { showEditor = true },
+                        )
+                    }
+                }
+            }
+
+            grouped.forEach { (month, items) ->
+                item(key = "h-${month}") {
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            month?.let { Fmt.monthLabel(it) } ?: "Earlier",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            Fmt.money(items.sumOf { it.amount }),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = FT.Green,
+                        )
+                    }
+                }
+                items(items, key = { "i-${it.id}" }) { entry ->
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.fillMaxWidth().then(
+                            Modifier.androidClickable { editing = entry },
+                        ),
+                    ) {
+                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    entry.source.ifBlank { entry.category_name ?: "Income" },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    listOfNotNull(entry.category_name, entry.payment_method, Fmt.prettyDate(entry.date))
+                                        .joinToString(" · "),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            AmountText(entry.amount, isIncome = true)
+                        }
+                    }
+                }
+            }
+        }
+
+        FabOverlay(onAdd = { showEditor = true }, label = "Add income")
+    }
+
+    if (showEditor || editing != null) {
+        IncomeEditorDialog(vm, state, editing) {
+            showEditor = false
+            editing = null
+        }
+    }
+}
+
+private fun Modifier.androidClickable(onClick: () -> Unit): Modifier = this.clickable(onClick = onClick)
+
+@Composable
+private fun IncomeEditorDialog(
+    vm: AppViewModel,
+    state: UiState,
+    existing: Income?,
+    onDismiss: () -> Unit,
+) {
+    var amount by remember { mutableStateOf(existing?.amount?.let { trimAmount(it) } ?: "") }
+    var source by remember { mutableStateOf(existing?.source ?: "") }
+    var notes by remember { mutableStateOf(existing?.notes ?: "") }
+    var date by remember { mutableStateOf(existing?.date ?: com.financetrack.data.Dates.today()) }
+    var category by remember {
+        mutableStateOf(state.data.incomeCategories.firstOrNull { it.id == existing?.category_id })
+    }
+    var method by remember { mutableStateOf(existing?.payment_method ?: "Bank Transfer") }
+    var account by remember { mutableStateOf(state.data.accounts.firstOrNull { it.id == existing?.account_id }) }
+    var confirmDelete by remember { mutableStateOf(false) }
+
+    val parsed = amount.toDoubleOrNull()
+    val valid = parsed != null && parsed > 0
+
+    FormDialog(
+        title = if (existing == null) "Add income" else "Edit income",
+        onDismiss = onDismiss,
+        confirmLabel = if (existing == null) "Add" else "Save",
+        confirmEnabled = valid,
+        busy = state.busy,
+        destructiveLabel = if (existing != null) "Delete" else null,
+        onDestructive = if (existing != null) ({ confirmDelete = true }) else null,
+        onConfirm = {
+            if (valid) {
+                val draft = IncomeDraft(
+                    amount = parsed!!,
+                    date = date,
+                    categoryId = category?.id,
+                    paymentMethod = method,
+                    accountId = account?.id,
+                    source = source.ifBlank { category?.name },
+                    notes = notes.ifBlank { null },
+                )
+                if (existing == null) vm.addIncome(draft, onDismiss) else vm.updateIncome(existing.id, draft, onDismiss)
+            }
+        },
+    ) {
+        FinanceField(
+            amount,
+            { amount = it.filter { c -> c.isDigit() || c == '.' } },
+            "Amount",
+            prefix = "₹",
+            keyboardType = KeyboardType.Decimal,
+        )
+        FinanceField(source, { source = it }, "Source", placeholder = "Monthly salary, client name…")
+        DateField("Date", date) { date = it }
+        PickerField("Category", state.data.incomeCategories, category, { it.name }, { category = it })
+        PickerField("Payment method", INCOME_METHODS, method, { it }, { method = it })
+        PickerField(
+            "Account (optional)",
+            listOf(null) + state.data.accounts,
+            account,
+            { it?.let { a -> "${a.name} · ${Fmt.money(a.balance)}" } ?: "Don't link an account" },
+            { account = it },
+        )
+        if (account != null && valid) {
+            InfoBanner("${Fmt.money(parsed ?: 0.0)} will be added to ${account!!.name}.", FT.Green)
+        }
+        FinanceField(notes, { notes = it }, "Notes (optional)")
+    }
+
+    if (confirmDelete && existing != null) {
+        ConfirmDialog(
+            title = "Delete income?",
+            message = "This will remove ${Fmt.money(existing.amount)} from the linked account.",
+            onConfirm = {
+                confirmDelete = false
+                vm.deleteIncome(existing.id)
+                onDismiss()
+            },
+            onDismiss = { confirmDelete = false },
+        )
+    }
+}
