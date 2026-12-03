@@ -61,7 +61,7 @@ def create_app(config_name='development'):
 
     # Talisman with relaxed settings for dev
     if config_name == 'production':
-        talisman.init_app(app, force_https=True)
+        talisman.init_app(app, force_https=True, content_security_policy=False)
     else:
         talisman.init_app(app, force_https=False, content_security_policy=False)
 
