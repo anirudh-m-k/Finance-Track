@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,12 +52,18 @@ private val PAYMENT_METHODS = listOf("Cash", "UPI", "Credit Card", "Debit Card",
 fun ExpensesScreen(vm: AppViewModel, state: UiState) {
     var search by remember { mutableStateOf("") }
     var categoryFilter by remember { mutableStateOf<Int?>(null) }
+    var paymentFilter by remember { mutableStateOf<String?>(null) }
+    var dateFrom by remember { mutableStateOf("") }
+    var dateTo by remember { mutableStateOf("") }
     var showEditor by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Expense?>(null) }
 
     val all = state.data.expenses
     val filtered = all
         .filter { categoryFilter == null || it.category_id == categoryFilter }
+        .filter { paymentFilter == null || it.payment_method == paymentFilter }
+        .filter { dateFrom.isBlank() || it.date >= dateFrom }
+        .filter { dateTo.isBlank() || it.date <= dateTo }
         .filter {
             search.isBlank() ||
                 (it.merchant ?: "").contains(search, ignoreCase = true) ||
@@ -64,6 +71,8 @@ fun ExpensesScreen(vm: AppViewModel, state: UiState) {
                 (it.notes ?: "").contains(search, ignoreCase = true)
         }
 
+    val filtersActive = search.isNotBlank() || categoryFilter != null || paymentFilter != null || dateFrom.isNotBlank() || dateTo.isNotBlank()
+    val filteredTotal = filtered.sumOf { it.amount }
     val grouped = filtered.groupBy { runCatching { YearMonth.from(java.time.LocalDate.parse(it.date)) }.getOrNull() }
         .toSortedMap(compareByDescending { it ?: YearMonth.of(1970, 1) })
 
@@ -82,20 +91,26 @@ fun ExpensesScreen(vm: AppViewModel, state: UiState) {
                     Column {
                         Text("Expenses", style = MaterialTheme.typography.headlineMedium)
                         Text(
-                            "${all.size} entries",
+                            if (filtersActive) "${filtered.size} of ${all.size} entries" else "${all.size} entries",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) {
-                        Text(
-                            Fmt.money(all.filter {
-                                runCatching { YearMonth.from(java.time.LocalDate.parse(it.date)) }.getOrNull() == YearMonth.now()
-                            }.sumOf { it.amount }),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = FT.Red,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        )
+                        Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            Text(
+                                if (filtersActive) "Filtered" else "This month",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                Fmt.money(if (filtersActive) filteredTotal else all.filter {
+                                    runCatching { YearMonth.from(java.time.LocalDate.parse(it.date)) }.getOrNull() == YearMonth.now()
+                                }.sumOf { it.amount }),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = FT.Red,
+                            )
+                        }
                     }
                 }
             }
@@ -130,6 +145,24 @@ fun ExpensesScreen(vm: AppViewModel, state: UiState) {
                             categoryFilter = if (categoryFilter == cat.id) null else cat.id
                         }
                     }
+                }
+            }
+
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item { FilterChipMini("All methods", paymentFilter == null) { paymentFilter = null } }
+                    items(PAYMENT_METHODS) { method ->
+                        FilterChipMini(method, paymentFilter == method) {
+                            paymentFilter = if (paymentFilter == method) null else method
+                        }
+                    }
+                }
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.weight(1f)) { DateField("From", dateFrom) { dateFrom = it } }
+                    Box(Modifier.weight(1f)) { DateField("To", dateTo) { dateTo = it } }
                 }
             }
 

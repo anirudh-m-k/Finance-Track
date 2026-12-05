@@ -1,43 +1,65 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div class="mb-6 flex justify-between items-center">
-    <div class="flex items-center space-x-4">
-        <a href="/events/{{ event_id }}" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
-        </a>
-        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Analytics</h1>
+<div class="mb-6 flex items-center gap-4">
+    <a href="/events/{{ event_id }}" class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+        <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+    </a>
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Event Analytics</h1>
+        <p id="event-name-sub" class="text-sm text-gray-500 dark:text-gray-400">Loading...</p>
+    </div>
+</div>
+
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="card p-4">
+        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Total spent</p>
+        <p id="stat-spent" class="text-xl font-bold text-gray-900 dark:text-white mt-1">—</p>
+    </div>
+    <div class="card p-4">
+        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Members</p>
+        <p id="stat-members" class="text-xl font-bold text-gray-900 dark:text-white mt-1">—</p>
+    </div>
+    <div class="card p-4">
+        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Avg / member</p>
+        <p id="stat-avg" class="text-xl font-bold text-gray-900 dark:text-white mt-1">—</p>
+    </div>
+    <div class="card p-4">
+        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Budget</p>
+        <p id="stat-budget" class="text-xl font-bold text-gray-900 dark:text-white mt-1">—</p>
     </div>
 </div>
 
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-    <div class="card">
-        <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Category Breakdown</h2>
+    <div class="card p-6">
+        <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Expenses by category</h2>
         <div id="categoryPieChart" class="h-64"></div>
+        <div id="categoryList" class="mt-4 space-y-2"></div>
+        <div id="categoryEmpty" class="hidden text-sm text-gray-500 dark:text-gray-400">No expenses in this event yet.</div>
     </div>
-    <div class="card">
-        <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Budget Burn Rate</h2>
-        <div class="mt-4">
-            <div class="flex justify-between mb-1">
-                <span id="budgetSpent" class="text-sm font-medium text-blue-700 dark:text-white">Spent: $0</span>
-                <span id="budgetTotal" class="text-sm font-medium text-gray-700 dark:text-gray-300">Total: $0</span>
-            </div>
-            <div class="w-full bg-gray-200 rounded-full h-4 dark:bg-gray-700">
-                <div id="budgetBar" class="bg-blue-600 h-4 rounded-full" style="width: 0%"></div>
-            </div>
-            <p id="budgetProjection" class="text-xs text-gray-500 mt-2">Projection: N/A</p>
-        </div>
+
+    <div id="snapshotCard" class="card p-6">
+        <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Event snapshot</h2>
+        <div id="snapshotBody"></div>
     </div>
 </div>
 
-<div class="card mb-6">
-    <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Daily Spending Trend</h2>
+<div id="budgetCard" class="card mb-6 p-6">
+    <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Budget burn rate</h2>
+    <div id="budgetBody"></div>
+</div>
+
+<div class="card mb-6 p-6">
+    <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Daily spending trend</h2>
     <div id="dailyLineChart" class="h-72"></div>
+    <div id="dailyEmpty" class="hidden text-sm text-gray-500 dark:text-gray-400">No daily spending yet.</div>
 </div>
 
-<div class="card">
-    <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Member Contributions</h2>
+<div class="card p-6">
+    <h2 class="text-lg font-bold text-gray-900 dark:text-white">Member contribution</h2>
+    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 mb-4">Paid = money fronted · Share = portion owed. A positive gap means the member should get money back.</p>
     <div id="memberBarChart" class="h-72"></div>
+    <div id="memberEmpty" class="hidden text-sm text-gray-500 dark:text-gray-400">No members yet.</div>
 </div>
 
 {% endblock %}
@@ -52,59 +74,180 @@
         background: 'transparent'
     };
 
+    function money(value) {
+        return '₹' + Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function showEmpty(elId, chartId) {
+        const el = document.getElementById(elId);
+        if (el) el.classList.remove('hidden');
+        const chart = document.getElementById(chartId);
+        if (chart) chart.classList.add('hidden');
+    }
+
     async function init() {
         try {
-            const res = await api.get(`/events/${EVENT_ID}/dashboard`);
-            const data = res.data || res;
-            
-            // Category Pie
-            if(data.category_breakdown && data.category_breakdown.length > 0) {
-                new ApexCharts(document.querySelector("#categoryPieChart"), {
-                    ...chartConfig,
-                    series: data.category_breakdown.map(d => parseFloat(d.amount)),
-                    labels: data.category_breakdown.map(d => d.name),
-                    chart: { type: 'pie', height: 250, background: 'transparent' },
-                    colors: data.category_breakdown.map(d => d.color || '#3b82f6')
-                }).render();
-            } else {
-                document.querySelector("#categoryPieChart").innerHTML = '<p class="text-gray-500">No data</p>';
+            const [eventRes, res] = await Promise.all([
+                api.get(`/events/${EVENT_ID}`),
+                api.get(`/events/${EVENT_ID}/dashboard`),
+            ]);
+            if (eventRes.success) {
+                document.getElementById('event-name-sub').textContent = eventRes.data.name;
             }
-            
-            // Daily Line
-            if(data.daily_spending && data.daily_spending.length > 0) {
-                new ApexCharts(document.querySelector("#dailyLineChart"), {
-                    ...chartConfig,
-                    series: [{ name: 'Spent', data: data.daily_spending.map(d => parseFloat(d.amount)) }],
-                    chart: { type: 'area', height: 280, toolbar: { show: false }, background: 'transparent' },
-                    xaxis: { categories: data.daily_spending.map(d => d.date) },
-                    colors: ['#8b5cf6'],
-                    fill: { type: 'gradient' }
-                }).render();
-            }
-            
-            // Member Bar
-            if(data.member_contributions && data.member_contributions.length > 0) {
-                new ApexCharts(document.querySelector("#memberBarChart"), {
-                    ...chartConfig,
-                    series: [{ name: 'Paid', data: data.member_contributions.map(d => parseFloat(d.total_paid)) }],
-                    chart: { type: 'bar', height: 280, background: 'transparent' },
-                    xaxis: { categories: data.member_contributions.map(d => d.name) },
-                    colors: ['#10b981']
-                }).render();
-            }
-            
-            // Budget
-            if(data.budget) {
-                const pct = Math.min((data.budget.spent / data.budget.total) * 100, 100) || 0;
-                document.getElementById('budgetBar').style.width = pct + '%';
-                document.getElementById('budgetSpent').textContent = `Spent: ${data.budget.spent}`;
-                document.getElementById('budgetTotal').textContent = `Total: ${data.budget.total}`;
-                if(pct > 90) document.getElementById('budgetBar').classList.replace('bg-blue-600', 'bg-red-600');
-            }
-            
-        } catch(e) {
+            if (!res.success) return;
+            const data = res.data || {};
+            const summary = data.summary || {};
+            const budget = data.budget || (summary.budget != null ? {
+                total: summary.budget,
+                spent: summary.total_spent,
+                remaining: summary.remaining,
+                percent_used: summary.percent_used,
+                daily_burn: summary.daily_burn_rate,
+            } : null);
+
+            document.getElementById('stat-spent').textContent = money(summary.total_spent);
+            document.getElementById('stat-members').textContent = summary.member_count ?? 0;
+            document.getElementById('stat-avg').textContent = money(summary.avg_per_member);
+            document.getElementById('stat-budget').textContent = budget ? money(budget.total) : 'No budget';
+
+            renderCategories(data.category_breakdown || []);
+            renderDaily(data.daily_spending || []);
+            renderMembers(data.member_spending || []);
+            renderBudget(budget);
+            renderSnapshot(summary, data.category_breakdown || [], data.member_spending || []);
+        } catch (e) {
             console.error(e);
         }
+    }
+
+    function renderCategories(rows) {
+        if (!rows.length) {
+            showEmpty('categoryEmpty', 'categoryPieChart');
+            return;
+        }
+        new ApexCharts(document.querySelector('#categoryPieChart'), {
+            ...chartConfig,
+            series: rows.map(d => Number(d.total || 0)),
+            labels: rows.map(d => d.name || 'Uncategorized'),
+            chart: { type: 'donut', height: 256, background: 'transparent' },
+            colors: rows.map(d => d.color || '#6366f1'),
+            legend: { position: 'bottom', labels: { colors: isDark ? '#9ca3af' : '#4b5563' } },
+            dataLabels: { enabled: false },
+            tooltip: { theme: isDark ? 'dark' : 'light', y: { formatter: money } },
+        }).render();
+
+        const total = rows.reduce((sum, row) => sum + Number(row.total || 0), 0);
+        const sorted = [...rows].sort((a, b) => Number(b.total || 0) - Number(a.total || 0));
+        document.getElementById('categoryList').innerHTML = sorted.map(row => {
+            const pct = total > 0 ? (Number(row.total || 0) / total * 100).toFixed(1) : '0.0';
+            return `<div class="grid items-center text-sm" style="grid-template-columns: 1fr 56px 110px; gap: 10px;">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${row.color || '#6366f1'}"></span>
+                    <span class="text-gray-700 dark:text-gray-300 truncate">${escapeHtml(row.name || 'Uncategorized')}</span>
+                </div>
+                <span class="text-gray-500 dark:text-gray-400 text-xs text-right">${pct}%</span>
+                <span class="font-semibold text-gray-900 dark:text-white text-right">${money(row.total)}</span>
+            </div>`;
+        }).join('');
+    }
+
+    function renderSnapshot(summary, categories, members) {
+        const topCategory = [...categories].sort((a, b) => Number(b.total || 0) - Number(a.total || 0))[0];
+        const topPayer = [...members].sort((a, b) => Number(b.paid || 0) - Number(a.paid || 0))[0];
+        const items = [
+            ['Expenses', summary.expense_count ?? 0],
+            ['Members', summary.member_count ?? 0],
+            ['Average / member', money(summary.avg_per_member)],
+            ['Top category', topCategory ? `${escapeHtml(topCategory.name)} · ${money(topCategory.total)}` : '—'],
+            ['Top payer', topPayer ? `${escapeHtml(topPayer.name)} · ${money(topPayer.paid)}` : '—'],
+        ];
+        document.getElementById('snapshotBody').innerHTML = items.map(([label, value]) => `
+            <div class="flex items-center justify-between gap-3 py-2.5 border-b border-gray-100 dark:border-gray-700/60 last:border-0">
+                <span class="text-sm text-gray-500 dark:text-gray-400">${label}</span>
+                <span class="text-sm font-semibold text-gray-900 dark:text-white text-right">${value}</span>
+            </div>
+        `).join('');
+    }
+
+    function renderDaily(rows) {
+        if (!rows.length) {
+            showEmpty('dailyEmpty', 'dailyLineChart');
+            return;
+        }
+        new ApexCharts(document.querySelector('#dailyLineChart'), {
+            ...chartConfig,
+            series: [{ name: 'Spent', data: rows.map(d => Number(d.total || 0)) }],
+            chart: { type: 'area', height: 288, toolbar: { show: false }, background: 'transparent' },
+            xaxis: { categories: rows.map(d => d.date), labels: { style: { colors: '#9ca3af' }, rotate: -30 } },
+            yaxis: { labels: { style: { colors: '#9ca3af' }, formatter: v => money(v) } },
+            colors: ['#6366f1'],
+            stroke: { curve: 'smooth', width: 3 },
+            fill: { type: 'gradient', gradient: { opacityFrom: 0.4, opacityTo: 0.05 } },
+            grid: { borderColor: isDark ? '#374151' : '#e5e7eb' },
+            tooltip: { theme: isDark ? 'dark' : 'light', y: { formatter: v => money(v) } },
+        }).render();
+    }
+
+    function renderMembers(rows) {
+        if (!rows.length) {
+            showEmpty('memberEmpty', 'memberBarChart');
+            return;
+        }
+        new ApexCharts(document.querySelector('#memberBarChart'), {
+            ...chartConfig,
+            series: [
+                { name: 'Paid', data: rows.map(d => Number(d.paid || 0)) },
+                { name: 'Share', data: rows.map(d => Number(d.owed || 0)) },
+            ],
+            chart: { type: 'bar', height: 288, toolbar: { show: false }, background: 'transparent' },
+            plotOptions: { bar: { horizontal: false, columnWidth: '55%', borderRadius: 4 } },
+            xaxis: { categories: rows.map(d => d.name), labels: { style: { colors: '#9ca3af' } } },
+            yaxis: { labels: { style: { colors: '#9ca3af' }, formatter: v => money(v) } },
+            colors: ['#6366f1', '#f59e0b'],
+            legend: { labels: { colors: isDark ? '#9ca3af' : '#4b5563' } },
+            grid: { borderColor: isDark ? '#374151' : '#e5e7eb' },
+            tooltip: { theme: isDark ? 'dark' : 'light', y: { formatter: v => money(v) } },
+        }).render();
+    }
+
+    function renderBudget(budget) {
+        if (!budget) {
+            document.getElementById('budgetCard').classList.add('hidden');
+            return;
+        }
+        const pct = Math.min(Number(budget.percent_used || 0), 100);
+        const over = Number(budget.percent_used || 0) > 100;
+        const projected = budget.projected_total;
+        document.getElementById('budgetBody').innerHTML = `
+            <div class="flex items-end justify-between mb-2">
+                <div>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">Spent</p>
+                    <p class="text-2xl font-bold ${over ? 'text-danger' : 'text-gray-900 dark:text-white'}">${money(budget.spent)}</p>
+                </div>
+                <div class="text-right">
+                    <p class="text-xs text-gray-500 dark:text-gray-400">Budget</p>
+                    <p class="text-lg font-semibold text-gray-900 dark:text-white">${money(budget.total)}</p>
+                </div>
+            </div>
+            <div class="w-full bg-gray-100 dark:bg-gray-700 rounded-full h-3 overflow-hidden">
+                <div class="h-3 rounded-full ${over ? 'bg-danger' : pct >= 80 ? 'bg-warning' : 'bg-success'}" style="width:${pct}%"></div>
+            </div>
+            <div class="flex justify-between text-xs text-gray-500 dark:text-gray-400 mt-2">
+                <span>${Number(budget.percent_used || 0).toFixed(1)}% used</span>
+                <span>${money(budget.remaining)} left</span>
+            </div>
+            <div class="mt-4 grid grid-cols-2 gap-3 text-sm">
+                <div class="p-3 rounded-lg bg-gray-50 dark:bg-gray-700/30">
+                    <p class="text-xs text-gray-500 dark:text-gray-400">Daily burn</p>
+                    <p class="font-semibold text-gray-900 dark:text-white">${money(budget.daily_burn)}</p>
+                </div>
+                <div class="p-3 rounded-lg bg-gray-50 dark:bg-gray-700/30">
+                    <p class="text-xs text-gray-500 dark:text-gray-400">Projected total</p>
+                    <p class="font-semibold ${projected && projected > Number(budget.total) ? 'text-danger' : 'text-gray-900 dark:text-white'}">${projected == null ? '—' : money(projected)}</p>
+                </div>
+            </div>
+            ${projected && projected > Number(budget.total) ? `<p class="text-xs text-danger mt-3">At the current rate this event will exceed its budget.</p>` : ''}
+        `;
     }
 
     document.addEventListener('DOMContentLoaded', init);

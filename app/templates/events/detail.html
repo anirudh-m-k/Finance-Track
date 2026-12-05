@@ -19,6 +19,11 @@
           </h1>
           <span id="event-status-badge"
             class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400 capitalize flex-shrink-0"></span>
+          <div id="event-status-control" class="hidden items-center gap-0.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 p-0.5">
+            <button type="button" data-status="planning" onclick="updateEventStatus('planning')" class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">Planning</button>
+            <button type="button" data-status="active" onclick="updateEventStatus('active')" class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">Active</button>
+            <button type="button" data-status="closed" onclick="updateEventStatus('closed')" class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">Closed</button>
+          </div>
         </div>
         <p id="event-meta" class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5 truncate"></p>
       </div>
@@ -33,6 +38,13 @@
             d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
         </svg>
       </button>
+      <a id="btn-view-expenses" href="#"
+        class="btn-secondary text-xs sm:text-sm px-3 py-2 flex items-center gap-1.5 whitespace-nowrap">
+        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h10" />
+        </svg>
+        <span>Expenses</span>
+      </a>
       <a id="btn-add-expense" href="#"
         class="btn-primary text-xs sm:text-sm px-3 py-2 flex items-center gap-1.5 whitespace-nowrap">
         <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -153,12 +165,12 @@
   </div>
 
   <!-- Summary cards -->
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+  <div id="summary-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-4">
     <div class="card p-5">
       <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Spent</p>
       <p id="stat-spent" class="text-2xl font-bold text-gray-900 dark:text-white mt-1">—</p>
     </div>
-    <div class="card p-5">
+    <div id="remaining-card" class="card p-5">
       <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Remaining</p>
       <p id="stat-remaining" class="text-2xl font-bold text-gray-900 dark:text-white mt-1">—</p>
     </div>
@@ -189,6 +201,7 @@
     <div class="card p-5">
       <h3 class="text-sm font-bold text-gray-800 dark:text-gray-200 mb-4">Expense by Category</h3>
       <div id="chart-category" class="h-56"></div>
+      <div id="category-amounts" class="mt-4 space-y-2"></div>
     </div>
     <div class="card p-5">
       <h3 class="text-sm font-bold text-gray-800 dark:text-gray-200 mb-4">Daily Spending Trend</h3>
@@ -198,8 +211,10 @@
 
   <!-- Member spending bar chart -->
   <div class="card p-5">
-    <h3 class="text-sm font-bold text-gray-800 dark:text-gray-200 mb-4">Member Spending (Paid vs Owed)</h3>
-    <div id="chart-members" class="h-56"></div>
+    <h3 class="text-sm font-bold text-gray-800 dark:text-gray-200 mb-1">Member Spending</h3>
+    <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">Paid = money they fronted · Share = their portion of all expenses · Balance = paid − share</p>
+    <div id="chart-members" class="h-48"></div>
+    <div id="member-spending-table" class="mt-4 overflow-x-auto"></div>
   </div>
 
   <!-- Recent expenses -->
@@ -208,6 +223,12 @@
       <h3 class="font-bold text-gray-900 dark:text-white">Recent Expenses</h3>
       <a id="link-all-expenses" href="#"
         class="text-sm font-medium text-primary-600 dark:text-primary-400 hover:underline">View all →</a>
+    </div>
+    <div class="hidden sm:grid grid-cols-12 gap-3 px-6 py-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-700/30 border-b border-gray-200 dark:border-gray-700">
+      <span class="col-span-2">Date</span>
+      <span class="col-span-6">Expense</span>
+      <span class="col-span-2">Paid by</span>
+      <span class="col-span-2 text-right">Amount</span>
     </div>
     <div id="recent-expenses-list" class="divide-y divide-gray-100 dark:divide-gray-700">
       <div class="p-6 text-center text-gray-500 dark:text-gray-400 text-sm">Loading...</div>
@@ -340,13 +361,29 @@
 <script>
   const EVENT_ID = {{ event_id }};
   let dashboardData = null;
+  let eventCharts = [];
+
+  function clearEventCharts() {
+    eventCharts.forEach(chart => chart.destroy());
+    eventCharts = [];
+    ['chart-category', 'chart-daily', 'chart-members'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = '';
+    });
+  }
 
   const STATUS_COLORS = {
-    planning: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
-    active: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-    completed: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400',
-    archived: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400',
+    planning: 'bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-700/40 dark:text-slate-300 dark:border-slate-600/50',
+    active: 'bg-primary-50 text-primary-700 border border-primary-200 dark:bg-primary-900/30 dark:text-primary-300 dark:border-primary-800/60',
+    closed: 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800/60',
+    completed: 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800/60',
+    archived: 'bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800/60',
   };
+
+  function statusLabel(status) {
+    if (status === 'completed') return 'closed';
+    return status || 'planning';
+  }
 
   function toggleDropdown(id) {
     const el = document.getElementById(id);
@@ -362,6 +399,7 @@
   function setLinks() {
     const base = `/events/${EVENT_ID}`;
     document.getElementById('btn-add-expense').href = `${base}/expenses/add`;
+    document.getElementById('btn-view-expenses').href = `${base}/expenses`;
     document.getElementById('link-members').href = `${base}/members`;
     document.getElementById('link-categories').href = `${base}/categories`;
     document.getElementById('link-settlements').href = `${base}/settlements`;
@@ -392,8 +430,30 @@
     ].filter(Boolean).join(' · ');
 
     const badge = document.getElementById('event-status-badge');
-    badge.textContent = e.status;
+    badge.textContent = statusLabel(e.status);
     badge.className = `px-2.5 py-1 rounded-full text-xs font-semibold capitalize ${STATUS_COLORS[e.status] || STATUS_COLORS.planning}`;
+
+    const currentUser = api.getUser();
+    const statusControl = document.getElementById('event-status-control');
+    if (currentUser && e.user_id === currentUser.id) {
+      const currentStatus = (e.status === 'completed') ? 'closed' : e.status;
+      statusControl.classList.remove('hidden');
+      statusControl.classList.add('inline-flex');
+      badge.classList.add('hidden');
+      statusControl.querySelectorAll('button[data-status]').forEach(btn => {
+        const active = btn.dataset.status === currentStatus;
+        const activeClasses = btn.dataset.status === 'planning'
+          ? 'bg-slate-600 text-white'
+          : btn.dataset.status === 'active'
+            ? 'bg-primary-600 text-white'
+            : 'bg-emerald-600 text-white';
+        btn.className = `px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${active ? activeClasses : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'}`;
+      });
+    } else {
+      statusControl.classList.add('hidden');
+      statusControl.classList.remove('inline-flex');
+      badge.classList.remove('hidden');
+    }
 
     if (e.join_code) {
       document.getElementById('banner-code-text').textContent = e.join_code;
@@ -408,7 +468,13 @@
     document.getElementById('stat-spent').textContent = `₹${s.total_spent.toLocaleString('en-IN')}`;
     document.getElementById('stat-members').textContent = s.member_count;
     document.getElementById('stat-avg').textContent = `₹${s.avg_per_member.toLocaleString('en-IN')}`;
-    document.getElementById('stat-remaining').textContent = s.remaining != null ? `₹${s.remaining.toLocaleString('en-IN')}` : '—';
+    if (s.budget == null) {
+      document.getElementById('remaining-card').classList.add('hidden');
+      document.getElementById('summary-grid').className = 'grid grid-cols-2 lg:grid-cols-3 gap-4';
+    } else {
+      document.getElementById('remaining-card').classList.remove('hidden');
+      document.getElementById('stat-remaining').textContent = `₹${Number(s.remaining || 0).toLocaleString('en-IN')}`;
+    }
 
     if (s.percent_used != null) {
       document.getElementById('budget-bar-container').classList.remove('hidden');
@@ -433,13 +499,14 @@
   }
 
   function renderCharts() {
+    clearEventCharts();
     const isDark = document.documentElement.classList.contains('dark');
     const textColor = isDark ? '#cbd5e1' : '#6b7280';
     const gridColor = isDark ? '#334155' : '#f3f4f6';
 
     const cats = dashboardData.category_breakdown;
     if (cats.length) {
-      new ApexCharts(document.getElementById('chart-category'), {
+      const categoryChart = new ApexCharts(document.getElementById('chart-category'), {
         chart: { type: 'donut', height: 220, background: 'transparent' },
         series: cats.map(c => c.total),
         labels: cats.map(c => c.name),
@@ -449,14 +516,31 @@
         dataLabels: { enabled: false },
         stroke: { show: true, colors: [isDark ? '#1e293b' : '#ffffff'] },
         tooltip: { theme: isDark ? 'dark' : 'light', y: { formatter: v => `₹${v.toLocaleString('en-IN')}` } },
-      }).render();
+      });
+      eventCharts.push(categoryChart);
+      categoryChart.render();
     } else {
       document.getElementById('chart-category').innerHTML = '<div class="flex items-center justify-center h-full text-gray-400 text-sm">No expenses yet</div>';
     }
 
+    const categoryRows = [...(dashboardData.category_breakdown || [])]
+      .sort((a, b) => Number(b.total || 0) - Number(a.total || 0));
+    const categoryTotal = categoryRows.reduce((sum, row) => sum + Number(row.total || 0), 0);
+    document.getElementById('category-amounts').innerHTML = categoryRows.map(row => {
+      const pct = categoryTotal > 0 ? (Number(row.total || 0) / categoryTotal * 100).toFixed(1) : '0.0';
+      return `<div class="grid items-center text-xs" style="grid-template-columns: 1fr 48px 92px; gap: 8px;">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${row.color || '#6366f1'}"></span>
+          <span class="text-gray-600 dark:text-gray-300 truncate">${escapeHtml(row.name)}</span>
+        </div>
+        <span class="text-gray-400 text-right">${pct}%</span>
+        <span class="font-semibold text-gray-900 dark:text-white text-right">₹${Number(row.total || 0).toLocaleString('en-IN')}</span>
+      </div>`;
+    }).join('');
+
     const daily = dashboardData.daily_spending;
     if (daily.length) {
-      new ApexCharts(document.getElementById('chart-daily'), {
+      const dailyChart = new ApexCharts(document.getElementById('chart-daily'), {
         chart: { type: 'area', height: 220, background: 'transparent', toolbar: { show: false } },
         series: [{ name: 'Spent', data: daily.map(d => d.total) }],
         xaxis: { categories: daily.map(d => d.date), labels: { style: { colors: textColor }, rotate: -30 } },
@@ -468,14 +552,16 @@
         fill: { type: 'gradient', gradient: { opacityFrom: 0.4, opacityTo: 0.05 } },
         theme: { mode: isDark ? 'dark' : 'light' },
         tooltip: { theme: isDark ? 'dark' : 'light', y: { formatter: v => `₹${v.toLocaleString('en-IN')}` } },
-      }).render();
+      });
+      eventCharts.push(dailyChart);
+      dailyChart.render();
     } else {
       document.getElementById('chart-daily').innerHTML = '<div class="flex items-center justify-center h-full text-gray-400 text-sm">No expenses yet</div>';
     }
 
     const members = dashboardData.member_spending;
     if (members.length) {
-      new ApexCharts(document.getElementById('chart-members'), {
+      const membersChart = new ApexCharts(document.getElementById('chart-members'), {
         chart: { type: 'bar', height: 220, background: 'transparent', toolbar: { show: false } },
         series: [
           { name: 'Paid', data: members.map(m => m.paid) },
@@ -489,49 +575,91 @@
         theme: { mode: isDark ? 'dark' : 'light' },
         tooltip: { theme: isDark ? 'dark' : 'light', y: { formatter: v => `₹${v.toLocaleString('en-IN')}` } },
         plotOptions: { bar: { columnWidth: '60%', borderRadius: 4 } },
-      }).render();
+      });
+      eventCharts.push(membersChart);
+      membersChart.render();
     } else {
       document.getElementById('chart-members').innerHTML = '<div class="flex items-center justify-center h-full text-gray-400 text-sm">No data</div>';
+    }
+    renderMemberTable();
+  }
+
+  function renderMemberTable() {
+    const rows = dashboardData.member_spending || [];
+    const container = document.getElementById('member-spending-table');
+    if (!rows.length) {
+      container.innerHTML = '';
+      return;
+    }
+    container.innerHTML = `
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="text-left text-[11px] uppercase tracking-wider text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
+            <th class="py-2 pr-3">Member</th>
+            <th class="py-2 px-3 text-right">Paid</th>
+            <th class="py-2 px-3 text-right">Share</th>
+            <th class="py-2 pl-3 text-right">Balance</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100 dark:divide-gray-700/60">
+          ${rows.map(m => {
+            const net = Number(m.net || 0);
+            const label = net > 0 ? `Gets back ₹${net.toLocaleString('en-IN')}` : net < 0 ? `Owes ₹${Math.abs(net).toLocaleString('en-IN')}` : 'Settled';
+            const color = net > 0 ? 'text-success' : net < 0 ? 'text-danger' : 'text-gray-500 dark:text-gray-400';
+            return `<tr>
+              <td class="py-2.5 pr-3">
+                <span class="inline-flex items-center gap-2 font-medium text-gray-900 dark:text-white">
+                  <span class="w-2.5 h-2.5 rounded-full" style="background:${m.color || '#6366f1'}"></span>${escapeHtml(m.name)}
+                </span>
+              </td>
+              <td class="py-2.5 px-3 text-right text-gray-700 dark:text-gray-300">₹${Number(m.paid || 0).toLocaleString('en-IN')}</td>
+              <td class="py-2.5 px-3 text-right text-gray-700 dark:text-gray-300">₹${Number(m.owed || 0).toLocaleString('en-IN')}</td>
+              <td class="py-2.5 pl-3 text-right font-semibold ${color}">${label}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>`;
+  }
+
+  async function updateEventStatus(status) {
+    try {
+      const res = await api.put(`/events/${EVENT_ID}`, { status });
+      if (res.success) {
+        showToast('Event marked as ' + status, 'success');
+        loadEvent();
+      }
+    } catch (err) {
+      showToast(err.error?.message || 'Could not update status', 'error');
     }
   }
 
   function renderRecentExpenses() {
-    const expenses = dashboardData.recent_expenses;
+    const expenses = dashboardData.recent_expenses || [];
     const container = document.getElementById('recent-expenses-list');
     if (!expenses.length) {
       container.innerHTML = `<div class="p-6 text-center text-gray-500 dark:text-gray-400 text-sm">No expenses yet — <a href="/events/${EVENT_ID}/expenses/add" class="text-primary-600 hover:underline font-medium">Add your first expense</a></div>`;
       return;
     }
     container.innerHTML = expenses.map(e => {
-      const catName = e.category_name || e.category?.name || 'Uncategorized';
-      const catColor = e.category_color || e.category?.color || '#6366f1';
-      const title = e.merchant || catName;
+      const catName = e.category_name || 'Uncategorized';
+      const catColor = e.category_color || '#6366f1';
+      const title = e.merchant || e.note || e.description || catName;
       const paidBy = e.paid_by_name || 'Member';
       const dateStr = e.date ? new Date(e.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '';
-      const hasReceipt = Boolean(e.receipt_image);
 
       return `
-    <div onclick="viewExpenseDetails(${e.id})" class="px-6 py-4 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-700/40 transition-colors cursor-pointer group">
-      <div class="flex items-center gap-3.5">
-        <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-sm shadow-sm flex-shrink-0" style="background-color: ${catColor}">
-          ${catName.charAt(0).toUpperCase()}
-        </div>
-        <div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <p class="text-sm font-bold text-gray-900 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">${escapeHtml(title)}</p>
-            <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">${escapeHtml(catName)}</span>
-            ${hasReceipt ? '<span class="text-xs text-indigo-500" title="Bill attached">📎</span>' : ''}
+      <div onclick="viewExpenseDetails(${e.id})" class="grid grid-cols-12 gap-3 px-6 py-3 items-center hover:bg-gray-50 dark:hover:bg-gray-700/40 transition-colors cursor-pointer">
+        <div class="hidden sm:block col-span-2 text-xs text-gray-500 dark:text-gray-400">${dateStr}</div>
+        <div class="col-span-8 sm:col-span-6 flex items-center gap-3 min-w-0">
+          <span class="w-8 h-8 rounded-lg flex items-center justify-center text-white font-bold text-xs flex-shrink-0" style="background:${catColor}">${catName.charAt(0).toUpperCase()}</span>
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-gray-900 dark:text-white truncate">${escapeHtml(title)}</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">${escapeHtml(catName)}${e.receipt_image ? ' · 📎 bill' : ''}</p>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-            Paid by <span class="font-medium text-gray-700 dark:text-gray-300">${escapeHtml(paidBy)}</span> · ${dateStr}
-          </p>
         </div>
-      </div>
-      <div class="text-right flex-shrink-0 ml-4">
-        <span class="text-base font-bold text-gray-900 dark:text-white">₹${Number(e.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-      </div>
-    </div>
-  `;
+        <div class="hidden sm:block col-span-2 text-xs text-gray-600 dark:text-gray-300 truncate">${escapeHtml(paidBy)}</div>
+        <div class="col-span-4 sm:col-span-2 text-right text-sm font-bold text-gray-900 dark:text-white">₹${Number(e.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+      </div>`;
     }).join('');
   }
 

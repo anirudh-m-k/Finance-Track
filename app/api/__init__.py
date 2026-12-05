@@ -26,6 +26,7 @@ def register_api(app):
     from app.api.event_dashboard import event_dashboard_api
     from app.api.event_settlements import event_settlements_api
     from app.api.event_export import event_export_api
+    from app.api.health import health_api
 
     api_bp.register_blueprint(auth_api, url_prefix='/auth')
     api_bp.register_blueprint(expenses_api, url_prefix='/expenses')
@@ -50,6 +51,7 @@ def register_api(app):
     events_api.register_blueprint(event_dashboard_api, url_prefix='/<int:event_id>/dashboard')
     events_api.register_blueprint(event_settlements_api, url_prefix='/<int:event_id>/settlements')
     events_api.register_blueprint(event_export_api, url_prefix='/<int:event_id>/export')
+    api_bp.register_blueprint(health_api, url_prefix='/health')
 
     app.register_blueprint(api_bp)
 

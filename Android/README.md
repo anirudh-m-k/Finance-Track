@@ -22,8 +22,9 @@ Email + password (JWT)        → new
 | 3 | Offline banner + cache invalidation | ✅ |
 | 4 | Reports via server (CSV/PDF download), Events (members, expenses, settlements, invite/join) | ✅ verified |
 | 5 | Admin section: overview, users, user detail, audit logs, role/status actions | ✅ verified |
+| 6 | 1.2.1: dashboard periods, filtered totals, event status/analytics, join-existing-member | ✅ implemented (needs API deploy for live data) |
 
-Everything is live against the server, including the admin section.
+**Version 1.2.1** (`versionCode 4`). The new screens call additive API fields; until the matching web/API change is deployed, period selection and join-existing-member may fall back to the old server behaviour.
 
 ## Architecture
 
@@ -154,7 +155,91 @@ Verified round-trip on `test@gmail.com` (promote → demote, deactivate → acti
 confirmed against `GET /api/v1/admin/users` after each step; the account was
 returned to its original state (`role: user`, active).
 
+## Mobile integration notes
+
+See [`../docs/WEB_TO_MOBILE_2026-12.md`](../docs/WEB_TO_MOBILE_2026-12.md) for the full web/API change list and Android implementation checklist.
+
+## In-app updates
+
+The app checks GitHub Releases every hour with WorkManager
+(`UpdateWorker`, unique periodic work) and stores the latest release. A manual
+**Settings → About → Check for updates** action is also available. It compares
+the semantic version in the APK asset name (`FinanceTrack-X.Y.Z-release.apk`)
+against `BuildConfig.VERSION_NAME`; the release tag is a fallback.
+
+When an update exists, Settings shows the version, release notes, download
+progress and an **Install** action. Installation uses Android's package
+installer and always needs user confirmation. The APK checksum from GitHub's
+asset `digest` is verified before install.
+
+Release convention:
+
+- tag: `vX.Y.Z`
+- APK: `FinanceTrack-X.Y.Z-release.apk`
+- checksum: `FinanceTrack-X.Y.Z-release.apk.sha256`
+- increment `versionCode` for every release
+- mark the release as latest, not draft/prerelease
+
+The repository is public; unauthenticated GitHub API limit is 60 requests/hour,
+so once per hour is safe. The current `v1.0` release contains a `1.1.0` APK,
+which is older than the installed app, so it correctly reports “up to date”
+until a newer correctly-versioned release is published.
+
+## Publishing a release
+
+1. Set `versionCode` (increment) and `versionName` (`X.Y.Z`) in `app/build.gradle.kts`.
+2. Build `assembleRelease`, copy to `dist/FinanceTrack-X.Y.Z-release.apk`, and create the `.sha256`.
+3. Tag and publish with a matching tag and asset name:
+   ```bash
+   git tag vX.Y.Z
+   git push origin vX.Y.Z
+   gh release create vX.Y.Z \
+     dist/FinanceTrack-X.Y.Z-release.apk \
+     dist/FinanceTrack-X.Y.Z-release.apk.sha256 \
+     --title "FinanceTrack X.Y.Z" --notes-file RELEASE_NOTES.md --latest
+   ```
+4. Keep `tag == versionName` and `asset == FinanceTrack-X.Y.Z-release.apk`.
+5. Never publish a higher tag with an older APK or vice versa.
+
+The old `v1.0` release currently carries `FinanceTrack-1.1.0-release.apk`; it is older than the installed 1.2.1 app, so the checker correctly reports “up to date”. Publish a correctly tagged `v1.2.1` (or newer) release to activate updates.
+
+## 1.2.1 mobile changes
+
+- Dashboard period chips (this/last month, 3 months, year, custom dates) and `date_from`/`date_to`.
+- Period expenses/income/savings-rate cards and daily trend from `daily_trend`.
+- Expenses: date + payment filters and filtered total; Income: date filters and filtered total.
+- Reports savings/flow comparisons follow the selected range (no fixed six-month chart).
+- Event detail: owner Planning/Active/Closed status chips, View all expenses, member Paid/Share/Balance table.
+- Event expenses: search/category/date filters and filtered total.
+- Event Analytics tab: summary, category amounts, daily spend, budget burn, member contribution.
+- Join dialog: code preview, existing-member chooser, `member_id` linking.
+- Settlements use “A pays B” wording and theme colours.
+- Version displayed from `BuildConfig.VERSION_NAME` (1.2.1).
+- GitHub Releases update checker with hourly WorkManager, Settings About UI, download progress, checksum verification and package-installer flow.
+- Launcher icon and login-screen logo replaced with the FinanceTrack wallet mark (adaptive icon, legacy/round mipmaps, login drawable).
+
+## Health endpoint
+
+The backend exposes an unauthenticated health check at `/health` and
+`/api/v1/health` (`status`, `service`, `database`, `time`); it returns 503 when
+the database is unavailable. This is for monitoring, not the mobile app.
+
 ## Contract notes (server wins)
+
+- Dashboard summary/charts accept `date_from` / `date_to`; responses add
+  `range`, `period_*` totals and `daily_trend` while keeping old keys.
+- Expense/income/event-expense lists return
+  `summary.total_amount` and `summary.count` for the active filters.
+- Event dashboard returns a `budget` object (`total`, `spent`, `remaining`,
+  `percent_used`, `daily_burn`, `projected_total`, days) plus
+  `member_spending[].paid/owed/net`.
+- Event statuses are `planning`, `active`, `closed`; legacy `completed` is
+  served as closed. `GET /events?status=closed` includes both. Statuses advance
+  automatically on fetch when the event start/end dates pass.
+- `GET /events/join-by-code/{code}` previews unclaimed members;
+  `POST /events/join-by-code` accepts optional `member_id`.
+- These fields are additive; the current Android screens ignore them until
+  their mobile equivalents are added.
 
 - `user_id` is a **UUID string** on every resource, including expenses (the
   brief's example showed `1` — the live server disagrees).

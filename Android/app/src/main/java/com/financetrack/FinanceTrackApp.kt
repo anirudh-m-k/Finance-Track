@@ -9,6 +9,7 @@ class FinanceTrackApp : Application() {
     override fun onCreate() {
         super.onCreate()
         createChannels()
+        com.financetrack.update.UpdateScheduler.schedule(this)
     }
 
     private fun createChannels() {

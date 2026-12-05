@@ -9,6 +9,33 @@
         <p class="text-gray-600 dark:text-gray-400 text-sm">Your financial snapshot at a glance</p>
     </div>
 
+    <!-- Period toolbar -->
+    <div class="card p-3 sm:px-4 sm:py-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div class="flex items-center gap-2 min-w-0">
+            <span class="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-900/25 text-primary-600 dark:text-primary-300 flex items-center justify-center flex-shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            </span>
+            <div class="min-w-0">
+                <p class="text-xs uppercase tracking-wider font-semibold text-gray-500 dark:text-gray-400">Reporting period</p>
+                <p id="dashboard-range-label" class="text-sm font-medium text-gray-900 dark:text-white truncate">This month</p>
+            </div>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+            <select id="dashboard-range" onchange="onDashboardRangeChange()" class="input-field text-sm !py-2 !px-3 w-full sm:w-auto">
+                <option value="this_month">This month</option>
+                <option value="last_month">Last month</option>
+                <option value="last_3">Last 3 months</option>
+                <option value="this_year">This year</option>
+                <option value="custom">Custom dates</option>
+            </select>
+            <div id="dashboard-custom-dates" class="hidden flex items-center gap-2">
+                <input type="date" id="dashboard-date-from" class="input-field text-sm !py-2 !px-3 w-auto" onchange="loadDashboard()">
+                <span class="text-xs text-gray-400">to</span>
+                <input type="date" id="dashboard-date-to" class="input-field text-sm !py-2 !px-3 w-auto" onchange="loadDashboard()">
+            </div>
+        </div>
+    </div>
+
     <!-- Summary Cards -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="card p-4">
@@ -39,7 +66,7 @@
                     <svg class="eye-closed w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>
                 </button>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400">Monthly Expenses</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400">Period Expenses</p>
             <p id="monthly-expenses" class="text-lg font-bold text-gray-900 dark:text-white">••••••</p>
         </div>
 
@@ -55,7 +82,7 @@
                     <svg class="eye-closed w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>
                 </button>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400">Monthly Income</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400">Period Income</p>
             <p id="monthly-income" class="text-lg font-bold text-gray-900 dark:text-white">••••••</p>
         </div>
 
@@ -107,7 +134,7 @@
 
         <!-- Weekly Trend -->
         <div class="card p-6 flex flex-col">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Weekly Spending Trend</h3>
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Daily Spending Trend</h3>
             <div id="weekly-trend-chart" class="flex-1 min-h-0 overflow-hidden"></div>
         </div>
     </div>
@@ -142,11 +169,55 @@ document.addEventListener('DOMContentLoaded', function() {
     loadDashboard();
 });
 
+function onDashboardRangeChange() {
+    const custom = document.getElementById('dashboard-range').value === 'custom';
+    document.getElementById('dashboard-custom-dates').classList.toggle('hidden', !custom);
+    loadDashboard();
+}
+
+function getDashboardRange() {
+    const value = document.getElementById('dashboard-range').value;
+    const today = new Date();
+    const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    let from, to;
+    if (value === 'this_month') {
+        from = new Date(today.getFullYear(), today.getMonth(), 1);
+        to = today;
+    } else if (value === 'last_month') {
+        from = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+        to = new Date(today.getFullYear(), today.getMonth(), 0);
+    } else if (value === 'last_3') {
+        from = new Date(today.getFullYear(), today.getMonth() - 2, 1);
+        to = today;
+    } else if (value === 'this_year') {
+        from = new Date(today.getFullYear(), 0, 1);
+        to = today;
+    } else {
+        from = document.getElementById('dashboard-date-from').value;
+        to = document.getElementById('dashboard-date-to').value;
+        if (!from || !to) {
+            showFlash('Choose both a start and end date', 'error');
+            return null;
+        }
+        if (from > to) {
+            showFlash('Start date must be before end date', 'error');
+            return null;
+        }
+    }
+    const fromStr = typeof from === 'string' ? from : iso(from);
+    const toStr = typeof to === 'string' ? to : iso(to);
+    document.getElementById('dashboard-range-label').textContent = `Showing ${formatDate(fromStr)} – ${formatDate(toStr)}`;
+    return { from: fromStr, to: toStr };
+}
+
 async function loadDashboard() {
+    const range = getDashboardRange();
+    if (!range) return;
     try {
+        const params = { date_from: range.from, date_to: range.to };
         const [summaryResult, chartsResult, insightsResult] = await Promise.all([
-            api.get('/dashboard/summary'),
-            api.get('/dashboard/charts'),
+            api.get('/dashboard/summary', params),
+            api.get('/dashboard/charts', params),
             api.get('/dashboard/insights'),
         ]);
 
@@ -165,9 +236,9 @@ async function loadDashboard() {
 function renderSummary() {
     const items = [
         { id: 'total-balance', eyeId: 'dash_balance', val: formatCurrency(summaryData.total_balance) },
-        { id: 'monthly-expenses', eyeId: 'dash_expenses', val: formatCurrency(summaryData.monthly_expenses) },
-        { id: 'monthly-income', eyeId: 'dash_income', val: formatCurrency(summaryData.monthly_income) },
-        { id: 'savings-rate', eyeId: 'dash_savings', val: `${summaryData.savings_rate}%` },
+        { id: 'monthly-expenses', eyeId: 'dash_expenses', val: formatCurrency(summaryData.period_expenses ?? summaryData.monthly_expenses) },
+        { id: 'monthly-income', eyeId: 'dash_income', val: formatCurrency(summaryData.period_income ?? summaryData.monthly_income) },
+        { id: 'savings-rate', eyeId: 'dash_savings', val: `${summaryData.period_savings_rate ?? summaryData.savings_rate}%` },
     ];
 
     items.forEach(item => {
@@ -187,7 +258,12 @@ function renderSummary() {
     });
 }
 
+let dashboardCharts = [];
+
 function renderCharts() {
+    dashboardCharts.forEach(chart => chart.destroy());
+    dashboardCharts = [];
+
     // Expense by Category Pie Chart
     if (chartsData.expense_by_category.length > 0) {
         const colors = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#8b5cf6', '#ec4899', '#06b6d4', '#6366f1'];
@@ -201,7 +277,9 @@ function renderCharts() {
             dataLabels: { enabled: false },
             plotOptions: { pie: { donut: { size: '65%' } } },
         };
-        new ApexCharts(document.getElementById('expense-category-chart'), expenseOptions).render();
+        const categoryChart = new ApexCharts(document.getElementById('expense-category-chart'), expenseOptions);
+        dashboardCharts.push(categoryChart);
+        categoryChart.render();
 
         // Category amounts list — sort by amount descending
         const sorted = [...chartsData.expense_by_category].sort((a, b) => b.total - a.total);
@@ -222,7 +300,7 @@ function renderCharts() {
         }).join('');
         document.getElementById('expense-category-list').innerHTML = listHtml;
     } else {
-        document.getElementById('expense-category-list').innerHTML = '<p class="text-center text-gray-500 text-sm py-4">No expenses this month</p>';
+        document.getElementById('expense-category-list').innerHTML = '<p class="text-center text-gray-500 text-sm py-4">No expenses in this period</p>';
     }
 
     // Weekly Trend Line Chart
@@ -238,7 +316,9 @@ function renderCharts() {
             grid: { borderColor: document.documentElement.classList.contains('dark') ? '#374151' : '#e5e7eb' },
             theme: { mode: document.documentElement.classList.contains('dark') ? 'dark' : 'light' },
         };
-        new ApexCharts(document.getElementById('weekly-trend-chart'), weeklyOptions).render();
+        const weeklyChart = new ApexCharts(document.getElementById('weekly-trend-chart'), weeklyOptions);
+        dashboardCharts.push(weeklyChart);
+        weeklyChart.render();
     }
 
     // Monthly Comparison Bar Chart
@@ -257,7 +337,9 @@ function renderCharts() {
             theme: { mode: document.documentElement.classList.contains('dark') ? 'dark' : 'light' },
             legend: { position: 'top', labels: { colors: document.documentElement.classList.contains('dark') ? '#9ca3af' : '#6b7280' } },
         };
-        new ApexCharts(document.getElementById('monthly-comparison-chart'), monthlyOptions).render();
+        const monthlyChart = new ApexCharts(document.getElementById('monthly-comparison-chart'), monthlyOptions);
+        dashboardCharts.push(monthlyChart);
+        monthlyChart.render();
     }
 }
 

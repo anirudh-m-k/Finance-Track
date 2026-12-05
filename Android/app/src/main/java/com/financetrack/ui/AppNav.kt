@@ -1,12 +1,18 @@
 package com.financetrack.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Assessment
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Receipt
 import androidx.compose.material.icons.outlined.Settings
@@ -22,6 +28,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -49,12 +59,21 @@ fun AppNav(vm: AppViewModel, state: UiState) {
     val navController = rememberNavController()
     val accountEmail by vm.session.email.collectAsStateWithLifecycle()
     val displayName = accountEmail?.substringBefore('@')?.replaceFirstChar { it.uppercase() }
+    val update by vm.updateState.collectAsStateWithLifecycle()
+    var updateDismissed by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = { BottomBar(navController) },
     ) { padding ->
         Column(Modifier.padding(padding)) {
+            if (update.info != null && !updateDismissed) {
+                UpdateAvailableBanner(
+                    version = update.info!!.versionName,
+                    onOpen = { navController.navigate("settings") },
+                    onDismiss = { updateDismissed = true },
+                )
+            }
             if (state.offline) {
                 OfflineBanner(lastSynced = state.lastSynced, onRetry = { vm.refresh() })
             }
@@ -140,6 +159,35 @@ private fun BottomBar(navController: NavHostController) {
                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun UpdateAvailableBanner(version: String, onOpen: () -> Unit, onDismiss: () -> Unit) {
+    Surface(color = FT.Primary, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.SystemUpdate, null, Modifier.size(18.dp), tint = Color.White)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "FinanceTrack $version is available",
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onOpen, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                Text("Update", style = MaterialTheme.typography.labelMedium, color = Color.White)
+            }
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                Icons.Outlined.Close,
+                "Dismiss update",
+                Modifier.size(18.dp).clickable { onDismiss() },
+                tint = Color.White.copy(alpha = .8f),
             )
         }
     }

@@ -1,5 +1,8 @@
 package com.financetrack.ui
 
+import com.financetrack.BuildConfig
+
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,14 +23,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,13 +37,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.financetrack.R
 import com.financetrack.ui.theme.FT
 
 /**
@@ -77,11 +81,12 @@ fun LoginScreen(
         ) {
             Spacer(Modifier.height(64.dp))
 
-            Surface(shape = RoundedCornerShape(20.dp), color = FT.Primary, modifier = Modifier.size(72.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.AccountBalance, null, Modifier.size(34.dp), tint = Color.White)
-                }
-            }
+            Image(
+                painter = painterResource(R.drawable.login_logo),
+                contentDescription = "FinanceTrack",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(72.dp).clip(RoundedCornerShape(20.dp)),
+            )
 
             Spacer(Modifier.height(22.dp))
             Text("FinanceTrack", style = MaterialTheme.typography.headlineLarge)
@@ -169,7 +174,7 @@ fun LoginScreen(
 
             Spacer(Modifier.height(48.dp))
             Text(
-                "FinanceTrack 1.1 · server-backed",
+                "FinanceTrack ${BuildConfig.VERSION_NAME} · server-backed",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f),
             )

@@ -36,8 +36,8 @@ The Finance-Track backend is a **Flask REST API** serving a personal finance man
 | **Financial Goals** | Goal creation with target amounts/deadlines/priority, contributions (with account deduction), withdrawals (with account credit), auto-completion detection |
 | **Savings Pots** | Named savings containers, deposit/withdraw with account linkage, balance tracking |
 | **Recurring Transactions** | Scheduled expense/income with frequencies (daily/weekly/monthly/quarterly/yearly), auto-add, pause/resume, skip next occurrence |
-| **Dashboard** | Summary cards (total balance, today's expenses/income, monthly totals, savings rate), charts (expense by category, income sources, weekly trend, 6-month comparison), smart insights |
-| **Reports** | Spending breakdown by category, income vs. expense comparison, 6-month savings trend, spending heatmap by day of week, CSV export |
+| **Dashboard** | Summary cards (total balance, period expenses/income, savings rate), charts (expense by category, income sources, daily trend, monthly comparison for the selected range), smart insights |
+| **Reports** | Spending breakdown by category, income vs. expense comparison, savings trend for the selected range, spending heatmap by day of week, CSV export |
 | **Calendar** | Unified view of expenses, income, recurring due dates, and goal deadlines |
 | **Notifications** | System notifications for budget alerts, recurring reminders, weekly/monthly summaries, mark read/delete |
 | **Settings** | Profile management, theme (dark/light), currency, timezone, date format, category management, password change, data export (JSON), database backup/restore, account deletion (with OTP) |
@@ -1096,9 +1096,14 @@ data class CreateExpenseRequest(
 **Backend Endpoints:**
 | Action | Method | Endpoint |
 |---|---|---|
-| Summary | GET | `/api/v1/dashboard/summary` |
-| Charts | GET | `/api/v1/dashboard/charts` |
+| Summary | GET | `/api/v1/dashboard/summary?date_from=2026-11-01&date_to=2026-11-30` |
+| Charts | GET | `/api/v1/dashboard/charts?date_from=2026-11-01&date_to=2026-11-30` |
 | Insights | GET | `/api/v1/dashboard/insights` |
+
+> **Period analytics (2026-12):** both endpoints accept optional
+> `date_from`/`date_to` and return `range`, `period_expenses`,
+> `period_income`, `period_net`, `period_savings_rate`, `expense_count`,
+> `income_count` and `daily_trend`, while keeping the old keys.
 
 **Android Implementation:**
 
@@ -1113,8 +1118,9 @@ data class CreateExpenseRequest(
 2. **Charts Section:**
    - Expense by Category: Pie/Donut chart
    - Income Sources: Pie/Donut chart
-   - Weekly Trend: Line chart (last 7 days)
+   - Daily spending trend: line chart for the selected period
    - Monthly Comparison: Bar chart (last 6 months)
+   - Period selector: this month / last month / last 3 months / this year / custom dates
 
 3. **Insights Section:**
    - Warning cards (spending increase alerts)
@@ -1130,16 +1136,20 @@ data class CreateExpenseRequest(
 **Backend Endpoints:**
 | Action | Method | Endpoint |
 |---|---|---|
-| Spending | GET | `/api/v1/reports/spending?period=monthly&year=2026&month=5` |
-| Income vs Expense | GET | `/api/v1/reports/income-expense?period=monthly` |
-| Savings Trend | GET | `/api/v1/reports/savings` |
-| Heatmap | GET | `/api/v1/reports/heatmap` |
-| Export | GET | `/api/v1/reports/export?period=monthly&format=csv` |
+| Spending | GET | `/api/v1/reports/spending?date_from=2026-11-01&date_to=2026-11-30` |
+| Income vs Expense | GET | `/api/v1/reports/income-expense?date_from=2026-11-01&date_to=2026-11-30` |
+| Savings Trend | GET | `/api/v1/reports/savings?date_from=2026-09-01&date_to=2026-11-30` |
+| Heatmap | GET | `/api/v1/reports/heatmap?date_from=2026-11-01&date_to=2026-11-30` |
+| Export | GET | `/api/v1/reports/export?date_from=2026-11-01&date_to=2026-11-30&format=csv` |
+
+> **Range consistency (2026-12):** every report endpoint accepts explicit
+> dates, and CSV/PDF use the same range as the page. `period`, `year` and
+> `month` remain supported for older clients.
 
 **Android Implementation:**
 - Tab layout: Spending / Income-Expense / Savings / Heatmap
-- Period selector: Daily / Weekly / Monthly / Yearly
-- Month/Year pickers for monthly/yearly reports
+- Period selector: this month / last month / last 3 months / this year / custom dates
+- The same range drives the on-screen charts and the CSV/PDF exports
 - Export button: download CSV, share via Android Share Sheet
 - Heatmap: grid of 7 days (Mon-Sun) with color intensity based on spending
 
@@ -1258,6 +1268,21 @@ data class CreateExpenseRequest(
 ---
 
 ## 4. API Integration Reference
+
+### 4.0 API additions (2026-12)
+
+- `GET /events/{id}/dashboard` standardises `category_breakdown[].total`,
+  `daily_spending[].total`, `member_spending[].paid/owed/net` and adds a
+  `budget` object (`total`, `spent`, `remaining`, `percent_used`,
+  `daily_burn`, `projected_total`, `days_elapsed`, `days_remaining`).
+- `GET /expenses`, `/income`, `/events/{id}/expenses` return
+  `summary.total_amount` and `summary.count` for the current filters.
+- `GET /events/join-by-code/{code}` previews unclaimed members;
+  `POST /events/join-by-code` accepts `member_id` to link an existing member.
+- Event statuses are `planning`, `active`, `closed`; legacy `completed` is
+  treated as `closed`, and `GET /events?status=closed` includes both.
+- On fetch, planning events past their start date become active and events past
+  their end date become closed. Manual closed status is preserved.
 
 ### 4.1 Retrofit Service Interface
 

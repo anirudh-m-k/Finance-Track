@@ -66,3 +66,35 @@
 - [ ] Dark mode polish across all components
 - [ ] Comprehensive test suite
 - [ ] README.md documentation
+
+## Phase 8: Period analytics, report ranges & event UX (December 2026)
+- [x] Dashboard period selector (this/last month, last 3 months, year, custom dates)
+- [x] Backend `date_from` / `date_to` support for dashboard summary and charts
+- [x] Filtered totals (`summary.total_amount`, `summary.count`) on expenses, income and event expenses
+- [x] Unified report date range across page, CSV and PDF; savings/heatmap honour the range
+- [x] Event analytics fixed to consume real dashboard fields; budget burn/projection added
+- [x] Explicit event statuses (`planning`, `active`, `closed`) and owner status selector
+- [x] Status filter simplified to All / Planning / Active / Closed; legacy completed maps to closed
+- [x] Join-by-code preview and `member_id` linking for existing members
+- [x] Clearer member spending, settlements and recent-expense layouts
+- [x] Remaining card hidden when no event budget is set
+- [x] Consistent event status badge colours in light and dark themes
+- [x] Documentation updated for web, API and Android integration
+
+### December 2026 follow-up
+- [x] Dashboard period toolbar redesigned to match the theme
+- [x] Reports savings trend follows the selected range (no fixed six-month fallback in the UI)
+- [x] Event status changes clear/rebuild charts (no duplicated sections)
+- [x] Planning events auto-activate at start date; ended events auto-close
+- [x] Segmented Planning / Active / Closed event status control
+- [x] Event analytics snapshot panel and category amount breakdown
+
+## Phase 9: Android 1.2.0 (December 2026)
+- [x] Dashboard period selection with API date range
+- [x] Filtered totals on expenses, income and event expenses
+- [x] Reports range-aware savings/flow comparisons
+- [x] Event status chips and organiser updates
+- [x] Event analytics tab and budget burn
+- [x] Join-by-code preview and existing-member linking
+- [x] Clearer settlement wording/colours
+- [x] Version 1.2.0 / versionCode 3 build

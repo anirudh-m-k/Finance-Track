@@ -223,6 +223,20 @@ data class DashboardSummary(
     val savings_rate: Double = 0.0,
     val savings_pot_total: Double = 0.0,
     val goal_progress: Double = 0.0,
+    val range: DateRange? = null,
+    val period_expenses: Double? = null,
+    val period_income: Double? = null,
+    val period_net: Double? = null,
+    val period_savings_rate: Double? = null,
+    val expense_count: Int = 0,
+    val income_count: Int = 0,
+)
+
+@Serializable
+data class DateRange(
+    val date_from: String = "",
+    val date_to: String = "",
+    val is_custom: Boolean = false,
 )
 
 @Serializable
@@ -241,6 +255,7 @@ data class DailyTrend(
     val day_name: String = "",
     val expenses: Double = 0.0,
     val income: Double = 0.0,
+    val amount: Double = 0.0,
 )
 
 @Serializable
@@ -257,7 +272,9 @@ data class DashboardCharts(
     val expense_by_category: List<CategoryBreakdown> = emptyList(),
     val income_sources: List<CategoryBreakdown> = emptyList(),
     val weekly_trend: List<DailyTrend> = emptyList(),
+    val daily_trend: List<DailyTrend> = emptyList(),
     val monthly_comparison: List<MonthlyComparison> = emptyList(),
+    val range: DateRange? = null,
 )
 
 @Serializable

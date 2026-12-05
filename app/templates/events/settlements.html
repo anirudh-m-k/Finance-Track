@@ -21,62 +21,62 @@
     </button>
   </div>
 
+  <!-- Summary -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="card p-4">
+      <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Pending payments</p>
+      <p id="summary-pending-count" class="text-2xl font-bold text-gray-900 dark:text-white mt-1">—</p>
+    </div>
+    <div class="card p-4">
+      <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">To settle</p>
+      <p id="summary-pending-amount" class="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">—</p>
+    </div>
+    <div class="card p-4">
+      <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Completed</p>
+      <p id="summary-completed-count" class="text-2xl font-bold text-success mt-1">—</p>
+    </div>
+  </div>
+
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-    <!-- Member Balances -->
-    <div class="card p-6 flex flex-col space-y-4 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
-      <div>
-        <h2 class="text-lg font-bold text-gray-900 dark:text-white">Net Balances</h2>
-        <p class="text-xs text-gray-500 dark:text-gray-400">Paid vs Owed per member</p>
-      </div>
-      <div id="balancesContainer" class="space-y-3 flex-1">
+    <!-- Member balances -->
+    <div class="card p-6">
+      <h2 class="text-lg font-bold text-gray-900 dark:text-white">What each person spent</h2>
+      <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 mb-4">Paid = money they fronted. Share = their portion. Balance = paid − share.</p>
+      <div id="balancesContainer" class="overflow-x-auto">
         <p class="text-sm text-gray-400">Loading balances...</p>
       </div>
     </div>
-    
-    <!-- Pending Settlements -->
-    <div class="card overflow-hidden flex flex-col border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
-      <div class="p-6 border-b border-gray-200 dark:border-gray-700">
-        <h2 class="text-lg font-bold text-gray-900 dark:text-white">Suggested Payments</h2>
-        <p class="text-xs text-gray-500 dark:text-gray-400">Minimum transactions required to settle up</p>
-      </div>
-      <div class="overflow-x-auto flex-1">
-        <table class="w-full text-left text-sm">
-          <thead>
-            <tr class="border-b border-gray-200 dark:border-gray-700 text-xs font-semibold uppercase text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-700/30">
-              <th class="px-5 py-3">Payer (Owes)</th>
-              <th class="px-5 py-3">Receiver (Gets)</th>
-              <th class="px-5 py-3">Amount</th>
-              <th class="px-5 py-3 text-right">Action</th>
-            </tr>
-          </thead>
-          <tbody id="pendingSettlements" class="divide-y divide-gray-100 dark:divide-gray-700/60">
-            <tr><td colspan="4" class="px-5 py-8 text-center text-gray-400 text-sm">No pending settlements. Click "Calculate Settlements" above.</td></tr>
-          </tbody>
-        </table>
+
+    <!-- Suggested payments -->
+    <div class="card p-6">
+      <h2 class="text-lg font-bold text-gray-900 dark:text-white">Who pays whom</h2>
+      <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 mb-4">The smallest set of transfers that settles the event.</p>
+      <div id="pendingSettlements" class="space-y-3">
+        <p class="text-sm text-gray-400">Calculate settlements first.</p>
       </div>
     </div>
+  </div>
 
-    <!-- Completed Settlements -->
-    <div class="card overflow-hidden col-span-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
-      <div class="p-6 border-b border-gray-200 dark:border-gray-700">
-        <h2 class="text-lg font-bold text-gray-900 dark:text-white">Settled History</h2>
-        <p class="text-xs text-gray-500 dark:text-gray-400">Log of completed transactions</p>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="w-full text-left text-sm">
-          <thead>
-            <tr class="border-b border-gray-200 dark:border-gray-700 text-xs font-semibold uppercase text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-700/30">
-              <th class="px-6 py-3">From</th>
-              <th class="px-6 py-3">To</th>
-              <th class="px-6 py-3">Amount</th>
-              <th class="px-6 py-3 text-right">Status</th>
-            </tr>
-          </thead>
-          <tbody id="completedSettlements" class="divide-y divide-gray-100 dark:divide-gray-700/60">
-            <tr><td colspan="4" class="px-6 py-6 text-center text-gray-400 text-sm">No completed settlements yet.</td></tr>
-          </tbody>
-        </table>
-      </div>
+  <!-- Completed -->
+  <div class="card overflow-hidden">
+    <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+      <h2 class="text-lg font-bold text-gray-900 dark:text-white">Settled history</h2>
+      <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Payments already marked as completed.</p>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead>
+          <tr class="border-b border-gray-200 dark:border-gray-700 text-xs font-semibold uppercase text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-700/30">
+            <th class="px-6 py-3">Paid by</th>
+            <th class="px-6 py-3">Paid to</th>
+            <th class="px-6 py-3">Amount</th>
+            <th class="px-6 py-3 text-right">Status</th>
+          </tr>
+        </thead>
+        <tbody id="completedSettlements" class="divide-y divide-gray-100 dark:divide-gray-700/60">
+          <tr><td colspan="4" class="px-6 py-6 text-center text-gray-400 text-sm">No completed settlements yet.</td></tr>
+        </tbody>
+      </table>
     </div>
   </div>
 </div>
@@ -87,12 +87,23 @@
 const EVENT_ID = {{ event_id }};
 let memberMap = {};
 
+function money(value) {
+  return '₹' + Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function memberName(id, fallback) {
+  return memberMap[id]?.name || fallback || 'Member';
+}
+
+function memberColor(id, fallback) {
+  return memberMap[id]?.color || fallback || '#6366f1';
+}
+
 async function init() {
   const eventRes = await api.get(`/events/${EVENT_ID}`);
   if (eventRes.success) {
     document.getElementById('event-name-sub').textContent = eventRes.data.name;
   }
-  
   await loadMembers();
   loadSettlements();
   loadBalances();
@@ -100,87 +111,100 @@ async function init() {
 
 async function loadMembers() {
   const res = await api.get(`/events/${EVENT_ID}/members`);
-  const members = res.data || [];
-  members.forEach(m => memberMap[m.id] = m);
+  (res.data || []).forEach(m => memberMap[m.id] = m);
 }
 
 async function loadBalances() {
   const res = await api.get(`/events/${EVENT_ID}/dashboard`);
   if (!res.success) return;
-  
   const container = document.getElementById('balancesContainer');
   const members = res.data.member_spending || [];
-  
   if (!members.length) {
-    container.innerHTML = '<p class="text-sm text-gray-400">No members</p>';
+    container.innerHTML = '<p class="text-sm text-gray-400">No members yet.</p>';
     return;
   }
-
-  container.innerHTML = members.map(m => {
-    const isCreditor = m.net > 0;
-    const isDebtor = m.net < 0;
-    const badgeColor = isCreditor 
-      ? 'text-emerald-700 bg-emerald-50 dark:bg-emerald-900/30 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700/50' 
-      : isDebtor 
-      ? 'text-red-700 bg-red-50 dark:bg-red-900/30 dark:text-red-300 border border-red-200 dark:border-red-700/50' 
-      : 'text-gray-600 bg-gray-100 dark:bg-gray-700 dark:text-gray-300';
-    const netLabel = isCreditor ? `Gets back ₹${m.net}` : isDebtor ? `Owes ₹${Math.abs(m.net)}` : 'Settled (₹0)';
-    
-    return `
-      <div class="p-3.5 bg-gray-50 dark:bg-gray-700/40 border border-gray-200 dark:border-gray-700 rounded-xl flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <span class="w-3 h-3 rounded-full flex-shrink-0" style="background:${m.color || '#6366f1'}"></span>
-          <span class="text-sm font-bold text-gray-900 dark:text-white">${m.name}</span>
-        </div>
-        <span class="text-xs font-bold px-2.5 py-1 rounded-full ${badgeColor}">${netLabel}</span>
-      </div>
-    `;
-  }).join('');
+  container.innerHTML = `
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="text-left text-[11px] uppercase tracking-wider text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
+          <th class="py-2 pr-3">Member</th>
+          <th class="py-2 px-3 text-right">Paid</th>
+          <th class="py-2 px-3 text-right">Share</th>
+          <th class="py-2 pl-3 text-right">Balance</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-100 dark:divide-gray-700/60">
+        ${members.map(m => {
+          const net = Number(m.net || 0);
+          const label = net > 0 ? `Gets back ${money(net)}` : net < 0 ? `Owes ${money(Math.abs(net))}` : 'Settled (₹0)';
+          const color = net > 0 ? 'text-success' : net < 0 ? 'text-danger' : 'text-gray-500 dark:text-gray-400';
+          return `<tr>
+            <td class="py-3 pr-3">
+              <span class="inline-flex items-center gap-2 font-medium text-gray-900 dark:text-white">
+                <span class="w-2.5 h-2.5 rounded-full" style="background:${m.color || '#6366f1'}"></span>${escapeHtml(m.name)}
+              </span>
+            </td>
+            <td class="py-3 px-3 text-right text-gray-700 dark:text-gray-300">${money(m.paid)}</td>
+            <td class="py-3 px-3 text-right text-gray-700 dark:text-gray-300">${money(m.owed)}</td>
+            <td class="py-3 pl-3 text-right font-semibold ${color}">${label}</td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>`;
 }
 
 async function loadSettlements() {
   const res = await api.get(`/events/${EVENT_ID}/settlements`);
   const settlements = res.data || [];
-  
   const pending = settlements.filter(s => !s.is_completed);
   const completed = settlements.filter(s => s.is_completed);
-  
-  const pTable = document.getElementById('pendingSettlements');
-  const cTable = document.getElementById('completedSettlements');
-  
+
+  const pendingAmount = pending.reduce((sum, s) => sum + Number(s.amount || 0), 0);
+  document.getElementById('summary-pending-count').textContent = pending.length;
+  document.getElementById('summary-pending-amount').textContent = money(pendingAmount);
+  document.getElementById('summary-completed-count').textContent = completed.length;
+
+  const pContainer = document.getElementById('pendingSettlements');
   if (!pending.length) {
-    pTable.innerHTML = '<tr><td colspan="4" class="px-6 py-8 text-center text-gray-400 text-sm">No pending payments. Everything is balanced!</td></tr>';
+    pContainer.innerHTML = '<p class="text-sm text-gray-400">No pending payments. Everything is balanced.</p>';
   } else {
-    pTable.innerHTML = pending.map(s => {
-      const fromName = s.from_member ? s.from_member.name : (memberMap[s.from_member_id]?.name || 'Member');
-      const toName = s.to_member ? s.to_member.name : (memberMap[s.to_member_id]?.name || 'Member');
+    pContainer.innerHTML = pending.map(s => {
+      const from = memberName(s.from_member_id, s.from_member_name);
+      const to = memberName(s.to_member_id, s.to_member_name);
       return `
-        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
-          <td class="px-6 py-4 font-medium text-gray-900 dark:text-white">${fromName}</td>
-          <td class="px-6 py-4 font-medium text-gray-900 dark:text-white">${toName}</td>
-          <td class="px-6 py-4 font-bold text-gray-900 dark:text-white">₹${Number(s.amount).toLocaleString('en-IN')}</td>
-          <td class="px-6 py-4 text-right">
-            <button onclick="markCompleted(${s.id})" class="btn-primary text-xs py-1.5 px-3">Mark Paid</button>
-          </td>
-        </tr>
-      `;
+        <div class="p-4 rounded-xl border border-amber-200 bg-amber-50/60 dark:border-amber-800/60 dark:bg-amber-900/15">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${memberColor(s.from_member_id, s.from_member_color)}"></span>
+              <span class="font-semibold text-gray-900 dark:text-white truncate">${escapeHtml(from)}</span>
+              <svg class="w-4 h-4 text-amber-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+              <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${memberColor(s.to_member_id, s.to_member_color)}"></span>
+              <span class="font-semibold text-gray-900 dark:text-white truncate">${escapeHtml(to)}</span>
+            </div>
+            <span class="font-bold text-gray-900 dark:text-white whitespace-nowrap">${money(s.amount)}</span>
+          </div>
+          <div class="flex items-center justify-between mt-3">
+            <p class="text-xs text-gray-600 dark:text-gray-400">${escapeHtml(from)} pays ${escapeHtml(to)}</p>
+            <button onclick="markCompleted(${s.id})" class="btn-primary text-xs py-1.5 px-3">Mark paid</button>
+          </div>
+        </div>`;
     }).join('');
   }
-  
+
+  const cTable = document.getElementById('completedSettlements');
   if (!completed.length) {
     cTable.innerHTML = '<tr><td colspan="4" class="px-6 py-6 text-center text-gray-400 text-sm">No completed settlements.</td></tr>';
   } else {
     cTable.innerHTML = completed.map(s => {
-      const fromName = s.from_member ? s.from_member.name : (memberMap[s.from_member_id]?.name || 'Member');
-      const toName = s.to_member ? s.to_member.name : (memberMap[s.to_member_id]?.name || 'Member');
+      const from = memberName(s.from_member_id, s.from_member_name);
+      const to = memberName(s.to_member_id, s.to_member_name);
       return `
         <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
-          <td class="px-6 py-3.5 text-gray-700 dark:text-gray-300">${fromName}</td>
-          <td class="px-6 py-3.5 text-gray-700 dark:text-gray-300">${toName}</td>
-          <td class="px-6 py-3.5 font-semibold text-gray-900 dark:text-white">₹${Number(s.amount).toLocaleString('en-IN')}</td>
-          <td class="px-6 py-3.5 text-right"><span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">Completed</span></td>
-        </tr>
-      `;
+          <td class="px-6 py-3.5 text-gray-700 dark:text-gray-300">${escapeHtml(from)}</td>
+          <td class="px-6 py-3.5 text-gray-700 dark:text-gray-300">${escapeHtml(to)}</td>
+          <td class="px-6 py-3.5 font-semibold text-gray-900 dark:text-white">${money(s.amount)}</td>
+          <td class="px-6 py-3.5 text-right"><span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">Settled</span></td>
+        </tr>`;
     }).join('');
   }
 }
@@ -189,7 +213,6 @@ async function calculateSettlements() {
   const btn = document.getElementById('calcSettlementsBtn');
   btn.disabled = true;
   btn.textContent = 'Calculating...';
-  
   try {
     const res = await api.post(`/events/${EVENT_ID}/settlements/calculate`, {});
     if (res.success) {
@@ -211,7 +234,7 @@ async function markCompleted(id) {
   try {
     const res = await api.put(`/events/${EVENT_ID}/settlements/${id}`, { is_completed: true });
     if (res.success) {
-      showToast('Marked as completed', 'success');
+      showToast('Marked as paid', 'success');
       loadSettlements();
       loadBalances();
     }

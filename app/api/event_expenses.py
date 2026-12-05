@@ -2,6 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 import json
 from flask import Blueprint, request, jsonify, send_file
+from sqlalchemy import func
 from app.extensions import db
 from app.models.event import Event
 from app.models.event_expense import EventExpense
@@ -76,6 +77,8 @@ def list_expenses(current_user, event_id):
             (EventExpense.merchant.ilike(f'%{search}%'))
         )
 
+    filtered_total = query.with_entities(func.sum(EventExpense.amount)).scalar() or 0
+
     if sort_by == 'amount':
         order = EventExpense.amount.desc() if sort_order == 'desc' else EventExpense.amount.asc()
     else:
@@ -92,7 +95,11 @@ def list_expenses(current_user, event_id):
             'per_page': pagination.per_page,
             'total': pagination.total,
             'pages': pagination.pages,
-        }
+        },
+        'summary': {
+            'total_amount': float(filtered_total),
+            'count': pagination.total,
+        },
     }), 200
 
 

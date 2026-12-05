@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,6 +52,27 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 
+private enum class DashboardRange(val label: String) {
+    THIS_MONTH("This month"),
+    LAST_MONTH("Last month"),
+    LAST_3("3 months"),
+    YEAR("This year"),
+    CUSTOM("Custom"),
+}
+
+private fun dashboardRange(range: DashboardRange, customFrom: String, customTo: String): Pair<String, String> {
+    val today = LocalDate.now()
+    val thisMonth = YearMonth.now()
+    return when (range) {
+        DashboardRange.THIS_MONTH -> thisMonth.atDay(1).toString() to today.toString()
+        DashboardRange.LAST_MONTH -> thisMonth.minusMonths(1).atDay(1).toString() to
+            thisMonth.minusMonths(1).atEndOfMonth().toString()
+        DashboardRange.LAST_3 -> thisMonth.minusMonths(2).atDay(1).toString() to today.toString()
+        DashboardRange.YEAR -> today.withDayOfYear(1).toString() to today.toString()
+        DashboardRange.CUSTOM -> customFrom to customTo
+    }
+}
+
 @Composable
 fun DashboardScreen(
     vm: AppViewModel,
@@ -64,6 +86,12 @@ fun DashboardScreen(
     val insights = data.dashboard?.insights.orEmpty()
     // Everything monetary starts hidden; one tap reveals the whole page.
     var hideMoney by remember { mutableStateOf(true) }
+    var range by remember { mutableStateOf(DashboardRange.THIS_MONTH) }
+    var customFrom by remember { mutableStateOf(LocalDate.now().withDayOfMonth(1).toString()) }
+    var customTo by remember { mutableStateOf(LocalDate.now().toString()) }
+    val periodExpenses = summary?.period_expenses ?: summary?.monthly_expenses ?: 0.0
+    val periodIncome = summary?.period_income ?: summary?.monthly_income ?: 0.0
+    val periodRate = summary?.period_savings_rate ?: summary?.savings_rate ?: 0.0
 
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
@@ -117,6 +145,43 @@ fun DashboardScreen(
             }
         }
 
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(DashboardRange.entries.toList()) { entry ->
+                    FilterChipMini(entry.label, range == entry) {
+                        range = entry
+                        val (from, to) = dashboardRange(entry, customFrom, customTo)
+                        vm.loadDashboard(from, to)
+                    }
+                }
+            }
+        }
+
+        if (range == DashboardRange.CUSTOM) {
+            item {
+                FinanceCard {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.weight(1f)) {
+                            DateField("From", customFrom) {
+                                customFrom = it
+                                if (customFrom <= customTo) vm.loadDashboard(customFrom, customTo)
+                            }
+                        }
+                        Box(Modifier.weight(1f)) {
+                            DateField("To", customTo) {
+                                customTo = it
+                                if (customFrom <= customTo) vm.loadDashboard(customFrom, customTo)
+                            }
+                        }
+                    }
+                    if (customFrom > customTo) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("Start date is after end date", style = MaterialTheme.typography.labelSmall, color = FT.Red)
+                    }
+                }
+            }
+        }
+
         // Hero balance
         item {
             Surface(shape = RoundedCornerShape(18.dp), color = FT.Primary, modifier = Modifier.fillMaxWidth()) {
@@ -151,7 +216,7 @@ fun DashboardScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(shape = RoundedCornerShape(50), color = Color.White.copy(alpha = .16f)) {
                             Text(
-                                if (hideMoney) "Savings rate •••" else "Savings rate ${Fmt.percent(summary?.savings_rate ?: 0.0)}",
+                                if (hideMoney) "Savings rate •••" else "Savings rate ${Fmt.percent(periodRate)}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color.White,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -172,15 +237,15 @@ fun DashboardScreen(
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 StatTile(
-                    "Spent this month",
-                    if (hideMoney) "••••••" else Fmt.money(summary?.monthly_expenses ?: 0.0),
+                    "Spent this period",
+                    if (hideMoney) "••••••" else Fmt.money(periodExpenses),
                     Icons.Outlined.TrendingDown,
                     FT.Red,
                     Modifier.weight(1f),
                 )
                 StatTile(
-                    "Earned this month",
-                    if (hideMoney) "••••••" else Fmt.money(summary?.monthly_income ?: 0.0),
+                    "Earned this period",
+                    if (hideMoney) "••••••" else Fmt.money(periodIncome),
                     Icons.Outlined.TrendingUp,
                     FT.Green,
                     Modifier.weight(1f),
@@ -289,7 +354,7 @@ fun DashboardScreen(
         }
 
         // Weekly trend
-        val weekly = charts?.weekly_trend.orEmpty()
+        val weekly = (charts?.daily_trend?.takeIf { it.isNotEmpty() } ?: charts?.weekly_trend.orEmpty())
         if (weekly.isNotEmpty()) {
             item {
                 FinanceCard {
@@ -297,15 +362,15 @@ fun DashboardScreen(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Last 7 days", style = MaterialTheme.typography.titleLarge)
+                        Text("Daily spending trend", style = MaterialTheme.typography.titleLarge)
                         Text(
-                            if (hideMoney) "••••" else Fmt.money(weekly.sumOf { it.expenses }),
+                            if (hideMoney) "••••" else Fmt.money(weekly.sumOf { if (it.amount != 0.0) it.amount else it.expenses }),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Spacer(Modifier.height(12.dp))
-                    Sparkline(weekly.map { it.expenses.toFloat() })
+                    Sparkline(weekly.map { (if (it.amount != 0.0) it.amount else it.expenses).toFloat() })
                     Spacer(Modifier.height(6.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         weekly.forEach {

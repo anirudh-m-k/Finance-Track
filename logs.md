@@ -52,3 +52,46 @@
 
 ### Error Pages
 - Created 404.html and 500.html error pages
+
+---
+
+## December 2026 — Period analytics, report ranges & event UX
+
+- Dashboard: period selector (this/last month, last 3 months, this year, custom)
+- API: `date_from` / `date_to` added to dashboard summary and charts
+- Expenses/income/event expenses: filtered `summary.total_amount` + `count`; web badges
+- Reports: one shared range for page, CSV and PDF; savings/heatmap honour explicit dates
+- Event analytics: fixed field mismatches, added budget burn/projection and member paid/share chart
+- Event status: added `closed`, removed silent auto-transition, owner Active/Closed selector
+- Event list: filters simplified to All / Planning / Active / Closed; theme-consistent badges
+- Join by code: preview endpoint + optional `member_id` links an existing member instead of duplicating
+- Event detail: remaining card hidden without budget, View Expenses button, member table, cleaner recent expenses
+- Settlements: plain-language payer/receiver cards, paid/share/balance table, theme colours
+- Create event: status selector and compact Add Custom Category button
+- Documentation: Readme, Android README, Android-Development and Implementation updated
+
+- Dashboard period toolbar aligned and restyled to match the application theme
+- Reports savings trend now follows the selected range (bar for one/two buckets, line for longer ranges)
+- Event status changes no longer duplicate ApexCharts; charts are destroyed and rebuilt
+- Planned events auto-activate at their start date and auto-close after their end date
+- Event status control replaced with a segmented Planning / Active / Closed control
+- Event analytics added an event snapshot panel and category amount rows
+- Reports: fixed the false "Failed to load reports" flash caused by a missing savings title element; savings chart is now range-aware and shows a single-month bar
+
+- Replaced the placeholder wallet SVG with the supplied FinanceTrack logo across the sidebar, landing, auth, terms/privacy and admin pages
+- Added generated favicon.ico, PNG favicons, Apple touch icon and web manifest links
+
+- Added `docs/WEB_TO_MOBILE_2026-12.md` documenting all web/API changes and the Android implementation checklist
+
+- Android 1.2.0 implemented: period dashboard, filtered totals, range-aware reports, event status/analytics, join-existing-member, clearer settlements
+- Built `FinanceTrack-1.2.0-debug.apk` and `FinanceTrack-1.2.0-release.apk`
+
+- Android launcher icon replaced with the FinanceTrack wallet mark (adaptive icon and legacy/round mipmaps); rebuilt 1.2.0 artifacts
+
+- Added Android in-app update checker (GitHub Releases, hourly WorkManager), Settings About UI, download/checksum/install flow, REQUEST_INSTALL_PACKAGES
+- Version bumped to 1.2.1 / versionCode 4; release assets built
+
+- Replaced the dashboard/login Material icon with the FinanceTrack wallet logo on the Android login screen; rebuilt 1.2.1 artifacts
+
+- Added unauthenticated `/health` and `/api/v1/health` endpoints (DB check, 503 on failure, rate-limit exempt)
+- Generated `docs/API_INVENTORY_2026-12.md` from the Flask URL map (120 routes) and linked it from the README

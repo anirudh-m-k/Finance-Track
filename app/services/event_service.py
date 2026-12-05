@@ -1,6 +1,6 @@
 import random
 import string
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from sqlalchemy import func
 from app.extensions import db
@@ -197,12 +197,28 @@ class EventService:
             elif percent_used >= 80:
                 warnings.append('Budget at 80% — watch your spending')
 
-        # Daily burn rate
-        if daily_spending and budget:
-            days_elapsed = len(daily_spending)
-            daily_burn = round(total_spent / days_elapsed, 2) if days_elapsed > 0 else 0
-        else:
-            daily_burn = 0
+        # Daily burn rate and projection
+        days_elapsed = len(daily_spending)
+        daily_burn = round(total_spent / days_elapsed, 2) if days_elapsed > 0 else 0
+        days_total = None
+        days_remaining = None
+        projected_total = None
+        if event.start_date and event.end_date:
+            days_total = max((event.end_date - event.start_date).days + 1, 1)
+            days_remaining = max((event.end_date - date.today()).days + 1, 0)
+            projected_total = round(daily_burn * days_total, 2)
+        budget_summary = None
+        if budget is not None:
+            budget_summary = {
+                'total': budget,
+                'spent': round(total_spent, 2),
+                'remaining': remaining,
+                'percent_used': percent_used,
+                'daily_burn': daily_burn,
+                'projected_total': projected_total,
+                'days_elapsed': days_elapsed,
+                'days_remaining': days_remaining,
+            }
 
         return {
             'summary': {
@@ -217,6 +233,7 @@ class EventService:
                 'daily_burn_rate': daily_burn,
                 'warnings': warnings,
             },
+            'budget': budget_summary,
             'category_breakdown': category_breakdown,
             'member_spending': member_spending,
             'daily_spending': daily_spending,
@@ -224,14 +241,22 @@ class EventService:
         }
 
     @staticmethod
-    def update_status_on_fetch(event):
-        """Auto-transition status based on dates (in-memory only)."""
-        today = datetime.utcnow().date()
-        if event.status == 'planning' and event.start_date and event.start_date <= today:
-            event.status = 'active'
-        elif event.status == 'active' and event.end_date and event.end_date < today:
-            event.status = 'completed'
-        return event
+    def sync_statuses():
+        """Advance planned events when their dates arrive; close ended events."""
+        today = date.today()
+        changed = 0
+        changed += Event.query.filter(
+            Event.status == 'planning',
+            Event.start_date.isnot(None),
+            Event.start_date <= today,
+        ).update({Event.status: 'active'}, synchronize_session=False)
+        changed += Event.query.filter(
+            Event.status.in_(['planning', 'active']),
+            Event.end_date.isnot(None),
+            Event.end_date < today,
+        ).update({Event.status: 'closed'}, synchronize_session=False)
+        if changed:
+            db.session.commit()
 
     @staticmethod
     def generate_event_join_code(event_id, created_by_user_id, expires_at=None, max_uses=1):
@@ -251,8 +276,8 @@ class EventService:
         return join_code
 
     @staticmethod
-    def join_event_by_code(code, joining_user_id):
-        """Validate join code, add user to event_participation and auto-create an EventMember slot."""
+    def join_event_by_code(code, joining_user_id, member_id=None):
+        """Validate join code, add participation, and link an existing member or create one."""
         from app.models.event_join_code import EventJoinCode
         from app.models.event_participation import EventParticipation
         from app.models.user import User
@@ -278,6 +303,17 @@ class EventService:
         if existing:
             return join_code.event, 'Already participating in this event'
 
+        # --- Resolve the member slot to claim ---
+        selected_member = None
+        if member_id is not None:
+            selected_member = EventMember.query.filter_by(
+                id=member_id, event_id=event_id
+            ).first()
+            if not selected_member:
+                return None, 'Selected member not found in this event'
+            if selected_member.linked_user_id and selected_member.linked_user_id != joining_user_id:
+                return None, 'Selected member is already linked to another account'
+
         # --- Add participation record ---
         participation = EventParticipation(
             event_id=event_id,
@@ -286,12 +322,13 @@ class EventService:
         )
         db.session.add(participation)
 
-        # --- Auto-create EventMember slot if not already linked ---
         existing_member = EventMember.query.filter_by(
             event_id=event_id,
             linked_user_id=joining_user_id
         ).first()
-        if not existing_member:
+        if selected_member:
+            selected_member.linked_user_id = joining_user_id
+        elif not existing_member:
             joining_user = User.query.get(joining_user_id)
             member_name = joining_user.name if joining_user else 'Member'
             # Pick a distinct color from a palette
