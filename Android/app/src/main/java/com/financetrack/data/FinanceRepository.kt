@@ -80,7 +80,7 @@ data class ReportSlice(
  */
 interface FinanceRepository {
 
-    suspend fun dashboard(): DashboardData
+    suspend fun dashboard(dateFrom: String? = null, dateTo: String? = null): DashboardData
     suspend fun expenses(page: Int = 1, perPage: Int = 100): List<Expense>
     suspend fun income(page: Int = 1, perPage: Int = 100): List<Income>
     suspend fun accounts(): List<Account>
@@ -145,6 +145,10 @@ interface FinanceRepository {
     suspend fun updateEventExpense(eventId: Int, expenseId: Int, draft: EventExpenseDraft): AppEvent
     suspend fun deleteEventExpense(eventId: Int, expenseId: Int): AppEvent
     suspend fun settleEvent(eventId: Int, transfer: EventTransfer): AppEvent
+    suspend fun eventDashboard(eventId: Int): EventDashboard
+    suspend fun updateEventStatus(eventId: Int, status: String): AppEvent
+    suspend fun previewJoinCode(code: String): JoinPreview
+    suspend fun joinByCode(code: String, memberId: Int? = null): AppEvent
     suspend fun addEvent(draft: EventDraft): AppEvent
     suspend fun updateEvent(id: Int, draft: EventDraft): AppEvent
     suspend fun deleteEvent(id: Int)

@@ -8,6 +8,7 @@ import kotlin.math.roundToLong
 @Serializable
 data class AppEvent(
     val id: Int = 0,
+    val user_id: String = "",
     val name: String = "",
     val description: String? = null,
     val start_date: String? = null,
@@ -46,6 +47,7 @@ data class EventMember(
     val nickname: String? = null,
     val color: String = "#6366F1",
     val is_organizer: Boolean = false,
+    val linked_user_id: String? = null,
 )
 
 @Serializable
@@ -87,6 +89,82 @@ data class EventSettlement(
     val amount: Double = 0.0,
     val is_completed: Boolean = false,
     val completed_at: String? = null,
+)
+
+@Serializable
+data class EventDashboard(
+    val summary: EventDashboardSummary = EventDashboardSummary(),
+    val budget: EventBudget? = null,
+    val category_breakdown: List<EventCategoryBreakdown> = emptyList(),
+    val member_spending: List<EventMemberSpending> = emptyList(),
+    val daily_spending: List<EventDailySpending> = emptyList(),
+    val recent_expenses: List<EventExpense> = emptyList(),
+)
+
+@Serializable
+data class EventDashboardSummary(
+    val total_spent: Double = 0.0,
+    val budget: Double? = null,
+    val remaining: Double? = null,
+    val percent_used: Double? = null,
+    val member_count: Int = 0,
+    val avg_per_member: Double = 0.0,
+    val expense_count: Int = 0,
+    val pending_settlements: Int = 0,
+    val daily_burn_rate: Double = 0.0,
+    val warnings: List<String> = emptyList(),
+)
+
+@Serializable
+data class EventBudget(
+    val total: Double = 0.0,
+    val spent: Double = 0.0,
+    val remaining: Double? = null,
+    val percent_used: Double? = null,
+    val daily_burn: Double = 0.0,
+    val projected_total: Double? = null,
+    val days_elapsed: Int = 0,
+    val days_remaining: Int? = null,
+)
+
+@Serializable
+data class EventCategoryBreakdown(
+    val category_id: Int = 0,
+    val name: String = "Uncategorized",
+    val color: String = "#6366F1",
+    val total: Double = 0.0,
+    val count: Int = 0,
+)
+
+@Serializable
+data class EventMemberSpending(
+    val member_id: Int = 0,
+    val name: String = "",
+    val color: String = "#6366F1",
+    val paid: Double = 0.0,
+    val owed: Double = 0.0,
+    val net: Double = 0.0,
+)
+
+@Serializable
+data class EventDailySpending(
+    val date: String = "",
+    val total: Double = 0.0,
+    val count: Int = 0,
+)
+
+@Serializable
+data class JoinPreview(
+    val event: JoinPreviewEvent = JoinPreviewEvent(),
+    val members: List<EventMember> = emptyList(),
+    val already_joined: Boolean = false,
+)
+
+@Serializable
+data class JoinPreviewEvent(
+    val id: Int = 0,
+    val name: String = "",
+    val member_count: Int = 0,
 )
 
 data class EventDraft(

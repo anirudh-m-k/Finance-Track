@@ -21,9 +21,10 @@ class ServerRepository(
 
     // ---------- reads ----------
 
-    override suspend fun dashboard(): DashboardData {
-        val summary: DashboardSummary = decodeNullableData(api.get("dashboard/summary")) ?: DashboardSummary()
-        val charts: DashboardCharts = decodeNullableData(api.get("dashboard/charts")) ?: DashboardCharts()
+    override suspend fun dashboard(dateFrom: String?, dateTo: String?): DashboardData {
+        val params = mapOf("date_from" to dateFrom, "date_to" to dateTo)
+        val summary: DashboardSummary = decodeNullableData(api.get("dashboard/summary", params)) ?: DashboardSummary()
+        val charts: DashboardCharts = decodeNullableData(api.get("dashboard/charts", params)) ?: DashboardCharts()
         val insights: List<Insight> = decodeNullableData(api.get("dashboard/insights")) ?: emptyList()
         return DashboardData(summary, charts, insights)
     }
@@ -537,9 +538,21 @@ class ServerRepository(
         return payload.code
     }
 
-    suspend fun joinByCode(code: String): AppEvent = decodeData(
-        api.post("events/join-by-code", buildJsonObject { put("code", code) }.toString()),
+    override suspend fun joinByCode(code: String, memberId: Int?): AppEvent = decodeData(
+        api.post("events/join-by-code", buildJsonObject {
+            put("code", code)
+            if (memberId != null) put("member_id", memberId)
+        }.toString()),
     )
+
+    override suspend fun previewJoinCode(code: String): JoinPreview =
+        decodeData(api.get("events/join-by-code/${code.trim().uppercase()}"))
+
+    override suspend fun eventDashboard(eventId: Int): EventDashboard =
+        decodeData(api.get("events/$eventId/dashboard"))
+
+    override suspend fun updateEventStatus(eventId: Int, status: String): AppEvent =
+        decodeData(api.put("events/$eventId", buildJsonObject { put("status", status) }.toString()))
 }
 
 @kotlinx.serialization.Serializable

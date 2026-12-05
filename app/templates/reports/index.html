@@ -10,13 +10,15 @@
             <p class="text-gray-600 dark:text-gray-400 text-sm">Detailed insights into your finances</p>
         </div>
         <div class="flex items-center gap-3">
-            <select id="report-period" class="input-field text-sm w-auto" onchange="loadReports()">
-                <option value="weekly">This Week</option>
-                <option value="monthly" selected>This Month</option>
-                <option value="yearly">This Year</option>
+            <select id="report-range" class="input-field text-sm w-auto" onchange="onReportRangeChange()">
+                <option value="this_month" selected>This Month</option>
+                <option value="last_month">Last Month</option>
+                <option value="last_3">Last 3 Months</option>
+                <option value="this_year">This Year</option>
+                <option value="custom">Custom dates</option>
             </select>
-            <input type="date" id="pdf-date-from" class="input-field text-sm w-auto" title="PDF From Date">
-            <input type="date" id="pdf-date-to" class="input-field text-sm w-auto" title="PDF To Date">
+            <input type="date" id="report-date-from" class="input-field text-sm w-auto" title="From date">
+            <input type="date" id="report-date-to" class="input-field text-sm w-auto" title="To date">
             <button onclick="exportReport('csv')" class="btn-secondary text-sm">
                 <svg class="w-4 h-4 inline-block mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 CSV
@@ -63,7 +65,7 @@
 
     <!-- Savings Trend -->
     <div class="card p-6">
-        <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Savings Trend (6 Months)</h3>
+        <h3 id="savings-title" class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Savings Trend</h3>
         <div id="savings-chart" class="h-64"></div>
     </div>
 </div>
@@ -76,29 +78,86 @@ document.addEventListener('DOMContentLoaded', function() {
     loadReports();
 });
 
-function initDatePickers() {
+function onReportRangeChange() {
+    const custom = document.getElementById('report-range').value === 'custom';
+    document.getElementById('report-date-from').disabled = !custom;
+    document.getElementById('report-date-to').disabled = !custom;
+    if (!custom) {
+        const range = getReportRange();
+        if (range) {
+            document.getElementById('report-date-from').value = range.from;
+            document.getElementById('report-date-to').value = range.to;
+        }
+    }
+    loadReports();
+}
+
+function getReportRange() {
+    const value = document.getElementById('report-range').value;
     const today = new Date();
-    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-    document.getElementById('pdf-date-from').value = firstDay.toISOString().split('T')[0];
-    document.getElementById('pdf-date-to').value = today.toISOString().split('T')[0];
+    const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    let from, to;
+    if (value === 'this_month') {
+        from = new Date(today.getFullYear(), today.getMonth(), 1);
+        to = today;
+    } else if (value === 'last_month') {
+        from = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+        to = new Date(today.getFullYear(), today.getMonth(), 0);
+    } else if (value === 'last_3') {
+        from = new Date(today.getFullYear(), today.getMonth() - 2, 1);
+        to = today;
+    } else if (value === 'this_year') {
+        from = new Date(today.getFullYear(), 0, 1);
+        to = today;
+    } else {
+        from = document.getElementById('report-date-from').value;
+        to = document.getElementById('report-date-to').value;
+        if (!from || !to) {
+            showFlash('Choose both a start and end date', 'error');
+            return null;
+        }
+        if (from > to) {
+            showFlash('Start date must be before end date', 'error');
+            return null;
+        }
+    }
+    const fromStr = typeof from === 'string' ? from : iso(from);
+    const toStr = typeof to === 'string' ? to : iso(to);
+    return { from: fromStr, to: toStr };
+}
+
+function initDatePickers() {
+    const range = getReportRange();
+    if (range) {
+        document.getElementById('report-date-from').value = range.from;
+        document.getElementById('report-date-to').value = range.to;
+    }
+    document.getElementById('report-date-from').disabled = true;
+    document.getElementById('report-date-to').disabled = true;
 }
 
 async function loadReports() {
-    const period = document.getElementById('report-period').value;
+    const range = getReportRange();
+    if (!range) return;
+    const params = { date_from: range.from, date_to: range.to };
+    document.getElementById('report-date-from').value = range.from;
+    document.getElementById('report-date-to').value = range.to;
 
     try {
         const [incomeExp, spending, savings, heatmap] = await Promise.all([
-            api.get('/reports/income-expense', { period }),
-            api.get('/reports/spending', { period }),
-            api.get('/reports/savings'),
-            api.get('/reports/heatmap'),
+            api.get('/reports/income-expense', params),
+            api.get('/reports/spending', params),
+            api.get('/reports/savings', params),
+            api.get('/reports/heatmap', params),
         ]);
 
         renderSummary(incomeExp.data);
         renderSpendingChart(spending.data.breakdown);
         renderHeatmap(heatmap.data);
         renderSavingsChart(savings.data);
+        document.getElementById('savings-title').textContent = `Savings Trend · ${formatDate(range.from)} – ${formatDate(range.to)}`;
     } catch (e) {
+        console.error('Failed to load reports:', e);
         showFlash('Failed to load reports', 'error');
     }
 }
@@ -111,7 +170,15 @@ function renderSummary(data) {
     document.getElementById('report-rate').textContent = `${data.savings_rate}%`;
 }
 
+let reportCharts = [];
+
+function destroyReportCharts() {
+    reportCharts.forEach(chart => chart.destroy());
+    reportCharts = [];
+}
+
 function renderSpendingChart(breakdown) {
+    destroyReportCharts();
     document.getElementById('spending-chart').innerHTML = '';
     if (!breakdown || breakdown.length === 0) return;
 
@@ -124,7 +191,9 @@ function renderSpendingChart(breakdown) {
         legend: { position: 'bottom' },
         dataLabels: { enabled: false },
     };
-    new ApexCharts(document.getElementById('spending-chart'), options).render();
+    const chart = new ApexCharts(document.getElementById('spending-chart'), options);
+    reportCharts.push(chart);
+    chart.render();
 }
 
 function renderHeatmap(data) {
@@ -141,36 +210,50 @@ function renderHeatmap(data) {
         grid: { borderColor: document.documentElement.classList.contains('dark') ? '#374151' : '#e5e7eb' },
         theme: { mode: document.documentElement.classList.contains('dark') ? 'dark' : 'light' },
     };
-    new ApexCharts(document.getElementById('heatmap-chart'), options).render();
+    const chart = new ApexCharts(document.getElementById('heatmap-chart'), options);
+    reportCharts.push(chart);
+    chart.render();
 }
 
 function renderSavingsChart(data) {
-    document.getElementById('savings-chart').innerHTML = '';
-    if (!data || data.length === 0) return;
+    const container = document.getElementById('savings-chart');
+    container.innerHTML = '';
+    if (!data || data.length === 0) {
+        container.innerHTML = '<p class="text-sm text-gray-500 dark:text-gray-400 py-8 text-center">No income or expenses in this period.</p>';
+        return;
+    }
 
+    const compact = data.length <= 2;
     const options = {
         series: [
             { name: 'Income', data: data.map(d => d.income) },
             { name: 'Expenses', data: data.map(d => d.expense) },
             { name: 'Savings', data: data.map(d => d.savings) },
         ],
-        chart: { type: 'line', height: 256, background: 'transparent', toolbar: { show: false } },
+        chart: { type: compact ? 'bar' : 'line', height: 256, background: 'transparent', toolbar: { show: false } },
         xaxis: { categories: data.map(d => d.month), labels: { style: { colors: '#9ca3af' } } },
         yaxis: { labels: { style: { colors: '#9ca3af' }, formatter: val => formatCurrency(val) } },
         colors: ['#22c55e', '#ef4444', '#4263eb'],
         stroke: { curve: 'smooth', width: 2 },
+        markers: { size: data.length === 1 ? 6 : 3 },
+        plotOptions: { bar: { borderRadius: 4, columnWidth: '45%' } },
         grid: { borderColor: document.documentElement.classList.contains('dark') ? '#374151' : '#e5e7eb' },
         theme: { mode: document.documentElement.classList.contains('dark') ? 'dark' : 'light' },
         legend: { position: 'top' },
+        tooltip: { theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light', y: { formatter: val => formatCurrency(val) } },
     };
-    new ApexCharts(document.getElementById('savings-chart'), options).render();
+    const chart = new ApexCharts(container, options);
+    reportCharts.push(chart);
+    chart.render();
 }
 
 async function exportReport(format) {
-    const period = document.getElementById('report-period').value;
+    const range = getReportRange();
+    if (!range) return;
     try {
         const token = localStorage.getItem('token');
-        const response = await fetch(`/api/v1/reports/export?period=${period}&format=${format}`, {
+        const params = new URLSearchParams({ date_from: range.from, date_to: range.to, format });
+        const response = await fetch(`/api/v1/reports/export?${params.toString()}`, {
             headers: { 'Authorization': `Bearer ${token}` }
         });
         if (!response.ok) throw new Error('Export failed');
@@ -178,7 +261,7 @@ async function exportReport(format) {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `expenses_${period}_${new Date().toISOString().split('T')[0]}.csv`;
+        a.download = `expenses_${range.from}_to_${range.to}.csv`;
         a.click();
         URL.revokeObjectURL(url);
         showFlash('Report exported!', 'success');
@@ -188,18 +271,10 @@ async function exportReport(format) {
 }
 
 async function exportPDF() {
-    const dateFrom = document.getElementById('pdf-date-from').value;
-    const dateTo = document.getElementById('pdf-date-to').value;
-
-    if (!dateFrom || !dateTo) {
-        showFlash('Please select both from and to dates', 'error');
-        return;
-    }
-
-    if (dateFrom > dateTo) {
-        showFlash('From date must be before To date', 'error');
-        return;
-    }
+    const range = getReportRange();
+    if (!range) return;
+    const dateFrom = range.from;
+    const dateTo = range.to;
 
     try {
         const token = localStorage.getItem('token');

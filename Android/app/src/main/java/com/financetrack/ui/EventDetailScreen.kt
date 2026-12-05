@@ -24,20 +24,26 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.GroupAdd
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
@@ -45,6 +51,7 @@ import com.financetrack.data.AppEvent
 import com.financetrack.data.Dates
 import com.financetrack.data.EventExpense
 import com.financetrack.data.EventExpenseDraft
+import com.financetrack.data.EventDashboard
 import com.financetrack.data.EventMath
 import com.financetrack.data.EventTransfer
 import com.financetrack.ui.theme.FT
@@ -54,7 +61,11 @@ private enum class EventTab(val label: String) {
     EXPENSES("Expenses"),
     MEMBERS("Members"),
     BALANCES("Who owes whom"),
+    ANALYTICS("Analytics"),
 }
+
+private fun eventStatusLabel(status: String): String =
+    if (status == "completed") "closed" else status.replaceFirstChar { it.uppercase() }
 
 @Composable
 fun EventDetailScreen(
@@ -64,14 +75,26 @@ fun EventDetailScreen(
     navController: NavHostController,
 ) {
     val event = state.data.events.firstOrNull { it.id == eventId }
+    val analyticsMap by vm.eventDashboards.collectAsStateWithLifecycle()
+    val analytics = analyticsMap[eventId]
     var tab by remember { mutableStateOf(EventTab.OVERVIEW) }
-    androidx.compose.runtime.LaunchedEffect(eventId) { vm.loadEventDetail(eventId) }
+    androidx.compose.runtime.LaunchedEffect(eventId) {
+        vm.loadEventDetail(eventId)
+        vm.loadEventAnalytics(eventId)
+    }
+    androidx.compose.runtime.LaunchedEffect(tab) {
+        if (tab == EventTab.ANALYTICS) vm.loadEventAnalytics(eventId)
+    }
     var showEdit by remember { mutableStateOf(false) }
     var showExpenseEditor by remember { mutableStateOf(false) }
     var editingExpense by remember { mutableStateOf<EventExpense?>(null) }
     var showDelete by remember { mutableStateOf(false) }
     var inviteCode by remember { mutableStateOf<String?>(null) }
     var showInvite by remember { mutableStateOf(false) }
+    var expenseSearch by remember { mutableStateOf("") }
+    var expenseCategory by remember { mutableStateOf<Int?>(null) }
+    var expenseFrom by remember { mutableStateOf("") }
+    var expenseTo by remember { mutableStateOf("") }
 
     if (event == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -129,8 +152,25 @@ fun EventDetailScreen(
                 }
             }
 
+            if (vm.session.userId == event.user_id) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Status", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        listOf("planning", "active", "closed").forEach { status ->
+                            FilterChipMini(
+                                eventStatusLabel(status),
+                                (if (event.status == "completed") "closed" else event.status) == status,
+                            ) { vm.updateEventStatus(event.id, status) }
+                        }
+                    }
+                }
+            }
+
             when (tab) {
                 EventTab.OVERVIEW -> {
+                    item {
+                        SecondaryButton("View all expenses", onClick = { tab = EventTab.EXPENSES })
+                    }
                     item {
                         FinanceCard {
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -150,6 +190,12 @@ fun EventDetailScreen(
                                         Fmt.money(if (event.memberCount == 0) 0.0 else event.totalSpent / event.memberCount),
                                         style = MaterialTheme.typography.titleLarge,
                                     )
+                                }
+                            }
+
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = { tab = EventTab.EXPENSES }) {
+                                    Text("View all expenses →", style = MaterialTheme.typography.labelLarge)
                                 }
                             }
 
@@ -194,15 +240,30 @@ fun EventDetailScreen(
                             }
                         }
 
-                        item { SectionHeader("Who paid") }
+                        item { SectionHeader("Member spending") }
                         item {
                             FinanceCard {
-                                EventMath.balances(event).sortedByDescending { it.paid }.forEach { balance ->
+                                Text(
+                                    "Paid = money fronted · Share = their portion · Balance = paid − share",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                val rows = analytics?.member_spending?.takeIf { it.isNotEmpty() }?.map {
+                                    Triple(it.name, it.paid, it.owed)
+                                } ?: EventMath.balances(event).map { Triple(it.name, it.paid, it.share) }
+                                rows.forEach { (name, paid, share) ->
+                                    val net = paid - share
                                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Surface(shape = CircleShape, color = Color(android.graphics.Color.parseColor(balance.color)), modifier = Modifier.size(8.dp)) {}
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(balance.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                                        Text(Fmt.money(balance.paid), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                        Text(name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                        Column(horizontalAlignment = Alignment.End) {
+                                            Text("Paid ${Fmt.money(paid)} · Share ${Fmt.money(share)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(
+                                                if (net > 0.005) "Gets back ${Fmt.money(net)}" else if (net < -0.005) "Owes ${Fmt.money(-net)}" else "Settled",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (net > 0.005) FT.Green else if (net < -0.005) FT.Red else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -211,20 +272,68 @@ fun EventDetailScreen(
                 }
 
                 EventTab.EXPENSES -> {
-                    if (event.expenses.isEmpty()) {
+                    val filteredExpenses = event.expenses
+                        .filter { expenseCategory == null || it.category_id == expenseCategory }
+                        .filter { expenseFrom.isBlank() || it.date >= expenseFrom }
+                        .filter { expenseTo.isBlank() || it.date <= expenseTo }
+                        .filter {
+                            expenseSearch.isBlank() || listOfNotNull(it.merchant, it.note, it.category_id?.let { id -> event.categories.firstOrNull { c -> c.id == id }?.name })
+                                .any { value -> value.contains(expenseSearch, ignoreCase = true) }
+                        }
+                    item {
+                        FinanceCard {
+                            TextField(
+                                value = expenseSearch,
+                                onValueChange = { expenseSearch = it },
+                                placeholder = { Text("Search merchant, note", style = MaterialTheme.typography.bodyMedium) },
+                                leadingIcon = { Icon(Icons.Outlined.Search, null, Modifier.size(18.dp)) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                item { FilterChipMini("All categories", expenseCategory == null) { expenseCategory = null } }
+                                items(event.categories) { category ->
+                                    FilterChipMini(category.name, expenseCategory == category.id) {
+                                        expenseCategory = if (expenseCategory == category.id) null else category.id
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Box(Modifier.weight(1f)) { DateField("From", expenseFrom) { expenseFrom = it } }
+                                Box(Modifier.weight(1f)) { DateField("To", expenseTo) { expenseTo = it } }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                "Filtered total ${Fmt.money(filteredExpenses.sumOf { it.amount })} · ${filteredExpenses.size} expenses",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (filteredExpenses.isEmpty()) {
                         item {
                             Box(Modifier.fillMaxWidth().height(240.dp)) {
                                 EmptyState(
                                     Icons.Outlined.Group,
-                                    "No expenses",
-                                    "Log what was spent, who paid, and how it splits.",
-                                    actionText = "Add expense",
-                                    onAction = { showExpenseEditor = true },
+                                    if (event.expenses.isEmpty()) "No expenses" else "Nothing matches",
+                                    if (event.expenses.isEmpty()) "Log what was spent, who paid, and how it splits." else "Try a different filter.",
+                                    actionText = if (event.expenses.isEmpty()) "Add expense" else null,
+                                    onAction = if (event.expenses.isEmpty()) ({ showExpenseEditor = true }) else null,
                                 )
                             }
                         }
                     } else {
-                        items(event.expenses.sortedByDescending { it.date }, key = { it.id }) { expense ->
+                        items(filteredExpenses.sortedByDescending { it.date }, key = { it.id }) { expense ->
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = MaterialTheme.colorScheme.surface,
@@ -377,19 +486,19 @@ fun EventDetailScreen(
                         items(pending, key = { it.id }) { settlement ->
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surface,
+                                color = FT.Amber.copy(alpha = .10f),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text(
-                                            "${settlement.from_member_name ?: "?"} → ${settlement.to_member_name ?: "?"}",
+                                            "${settlement.from_member_name ?: "?"} pays ${settlement.to_member_name ?: "?"}",
                                             style = MaterialTheme.typography.titleMedium,
                                         )
                                         Text(
                                             Fmt.money(settlement.amount),
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = FT.Amber,
                                         )
                                     }
                                     TextButton(onClick = { vm.completeSettlement(event.id, settlement.id) }) {
@@ -406,8 +515,107 @@ fun EventDetailScreen(
                             Text(
                                 "${settlement.from_member_name ?: "?"} paid ${settlement.to_member_name ?: "?"} · ${Fmt.money(settlement.amount)}",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = FT.Green,
                             )
+                        }
+                    }
+                }
+
+                EventTab.ANALYTICS -> {
+                    if (analytics == null) {
+                        item {
+                            Text("Loading analytics…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    } else {
+                        val summary = analytics.summary
+                        item {
+                            FinanceCard {
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    AnalyticsStat("Spent", Fmt.money(summary.total_spent), Modifier.weight(1f))
+                                    AnalyticsStat("Members", summary.member_count.toString(), Modifier.weight(1f))
+                                    AnalyticsStat("Avg / member", Fmt.money(summary.avg_per_member), Modifier.weight(1f))
+                                }
+                                Spacer(Modifier.height(12.dp))
+                                Text("${summary.expense_count} expenses · ${summary.pending_settlements} pending settlements", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+
+                        item { SectionHeader("Expenses by category") }
+                        item {
+                            FinanceCard {
+                                if (analytics.category_breakdown.isEmpty()) {
+                                    Text("No expenses yet", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else {
+                                    val total = analytics.category_breakdown.sumOf { it.total }.takeIf { it > 0 } ?: 1.0
+                                    analytics.category_breakdown.sortedByDescending { it.total }.forEach { row ->
+                                        HorizontalBarRow(
+                                            label = row.name,
+                                            value = "${Fmt.money(row.total)} · ${Fmt.percent(row.total / total * 100)}",
+                                            fraction = (row.total / total).toFloat().coerceIn(0f, 1f),
+                                            color = runCatching { Color(android.graphics.Color.parseColor(row.color)) }.getOrDefault(FT.Primary),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        item { SectionHeader("Daily spending") }
+                        item {
+                            FinanceCard {
+                                if (analytics.daily_spending.size < 2) {
+                                    Text("Not enough daily data yet", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else {
+                                    Sparkline(analytics.daily_spending.map { it.total.toFloat() })
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(Fmt.shortDate(analytics.daily_spending.first().date), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(Fmt.shortDate(analytics.daily_spending.last().date), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+
+                        analytics.budget?.let { budget ->
+                            item { SectionHeader("Budget burn") }
+                            item {
+                                FinanceCard {
+                                    Text("${Fmt.money(budget.spent)} of ${Fmt.money(budget.total)}", style = MaterialTheme.typography.titleMedium)
+                                    Spacer(Modifier.height(8.dp))
+                                    val used = ((budget.percent_used ?: 0.0) / 100).toFloat().coerceIn(0f, 1f)
+                                    ProgressBar(used, if (used >= 1f) FT.Red else if (used >= .8f) FT.Amber else FT.Green, height = 10)
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        "${Fmt.percent(budget.percent_used ?: 0.0)} used · ${Fmt.money(budget.remaining ?: 0.0)} left · daily burn ${Fmt.money(budget.daily_burn)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    budget.projected_total?.let {
+                                        Spacer(Modifier.height(4.dp))
+                                        Text("Projected total ${Fmt.money(it)}", style = MaterialTheme.typography.labelSmall, color = if (it > budget.total) FT.Red else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+
+                        item { SectionHeader("Member contribution") }
+                        item {
+                            FinanceCard {
+                                analytics.member_spending.forEach { member ->
+                                    val max = analytics.member_spending.maxOfOrNull { maxOf(it.paid, it.owed) }?.takeIf { it > 0 } ?: 1.0
+                                    HorizontalBarRow(
+                                        label = "${member.name} · paid",
+                                        value = Fmt.money(member.paid),
+                                        fraction = (member.paid / max).toFloat().coerceIn(0f, 1f),
+                                        color = FT.Primary,
+                                    )
+                                    HorizontalBarRow(
+                                        label = "${member.name} · share",
+                                        value = Fmt.money(member.owed),
+                                        fraction = (member.owed / max).toFloat().coerceIn(0f, 1f),
+                                        color = FT.Amber,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -634,3 +842,12 @@ private fun EventExpenseEditor(
 
 @Suppress("unused")
 private fun unusedTransfer(t: EventTransfer) = t
+
+
+@Composable
+private fun AnalyticsStat(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    }
+}

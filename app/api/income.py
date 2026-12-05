@@ -1,6 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 from flask import Blueprint, request, jsonify
+from sqlalchemy import func
 from app.extensions import db
 from app.models.income import Income
 from app.models.account import Account
@@ -77,6 +78,8 @@ def list_income(current_user):
             (Income.notes.ilike(f'%{search}%'))
         )
 
+    filtered_total = query.with_entities(func.sum(Income.amount)).scalar() or 0
+
     if sort_by == 'amount':
         order = Income.amount.desc() if sort_order == 'desc' else Income.amount.asc()
     else:
@@ -93,7 +96,11 @@ def list_income(current_user):
             'per_page': pagination.per_page,
             'total': pagination.total,
             'pages': pagination.pages,
-        }
+        },
+        'summary': {
+            'total_amount': float(filtered_total),
+            'count': pagination.total,
+        },
     }), 200
 
 

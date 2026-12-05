@@ -78,6 +78,10 @@ def create_app(config_name='development'):
     from app.api import register_api
     register_api(app)
 
+    # Root health alias for uptime monitors (the API version is /api/v1/health).
+    from app.api.health import health
+    app.add_url_rule('/health', 'health_root', health)
+
     # Register page-serving blueprint
     from app.blueprints.pages import pages_bp
     app.register_blueprint(pages_bp)

@@ -43,9 +43,16 @@ private val INCOME_METHODS = listOf("Bank Transfer", "UPI", "Cash", "Cheque", "W
 fun IncomeScreen(vm: AppViewModel, state: UiState) {
     var showEditor by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Income?>(null) }
+    var dateFrom by remember { mutableStateOf("") }
+    var dateTo by remember { mutableStateOf("") }
 
     val all = state.data.income
-    val grouped = all.groupBy { runCatching { YearMonth.from(LocalDate.parse(it.date)) }.getOrNull() }
+    val filtered = all
+        .filter { dateFrom.isBlank() || it.date >= dateFrom }
+        .filter { dateTo.isBlank() || it.date <= dateTo }
+    val filtersActive = dateFrom.isNotBlank() || dateTo.isNotBlank()
+    val filteredTotal = filtered.sumOf { it.amount }
+    val grouped = filtered.groupBy { runCatching { YearMonth.from(LocalDate.parse(it.date)) }.getOrNull() }
         .toSortedMap(compareByDescending { it ?: YearMonth.of(1970, 1) })
 
     Box(Modifier.fillMaxSize()) {
@@ -63,33 +70,46 @@ fun IncomeScreen(vm: AppViewModel, state: UiState) {
                     Column {
                         Text("Income", style = MaterialTheme.typography.headlineMedium)
                         Text(
-                            "${all.size} entries",
+                            if (filtersActive) "${filtered.size} of ${all.size} entries" else "${all.size} entries",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) {
-                        Text(
-                            Fmt.money(all.filter {
-                                runCatching { YearMonth.from(LocalDate.parse(it.date)) }.getOrNull() == YearMonth.now()
-                            }.sumOf { it.amount }),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = FT.Green,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        )
+                        Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            Text(
+                                if (filtersActive) "Filtered" else "This month",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                Fmt.money(if (filtersActive) filteredTotal else all.filter {
+                                    runCatching { YearMonth.from(LocalDate.parse(it.date)) }.getOrNull() == YearMonth.now()
+                                }.sumOf { it.amount }),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = FT.Green,
+                            )
+                        }
                     }
                 }
             }
 
-            if (all.isEmpty()) {
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.weight(1f)) { DateField("From", dateFrom) { dateFrom = it } }
+                    Box(Modifier.weight(1f)) { DateField("To", dateTo) { dateTo = it } }
+                }
+            }
+
+            if (filtered.isEmpty()) {
                 item {
                     Box(Modifier.fillMaxWidth().height(340.dp)) {
                         EmptyState(
                             Icons.Outlined.TrendingUp,
-                            "No income yet",
-                            "Log salary, freelance payments and other money coming in.",
-                            actionText = "Add income",
-                            onAction = { showEditor = true },
+                            if (all.isEmpty()) "No income yet" else "Nothing matches",
+                            if (all.isEmpty()) "Log salary, freelance payments and other money coming in." else "Try a different date range.",
+                            actionText = if (all.isEmpty()) "Add income" else null,
+                            onAction = if (all.isEmpty()) ({ showEditor = true }) else null,
                         )
                     }
                 }

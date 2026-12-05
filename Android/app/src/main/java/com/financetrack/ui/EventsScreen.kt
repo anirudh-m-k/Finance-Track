@@ -42,19 +42,21 @@ import androidx.navigation.NavHostController
 import com.financetrack.data.AppEvent
 import com.financetrack.data.Dates
 import com.financetrack.data.EventDraft
+import com.financetrack.data.JoinPreview
 import com.financetrack.ui.theme.FT
 import java.time.LocalDate
 
-private val EVENT_STATUS = listOf("planning", "active", "completed", "archived")
+private val EVENT_STATUS = listOf("planning", "active", "closed")
 
 private fun statusColor(status: String) = when (status) {
-    "active" -> FT.Green
-    "completed" -> FT.Blue
+    "active" -> FT.Primary
+    "closed", "completed" -> FT.Green
     "archived" -> FT.TextSecondary
     else -> FT.Amber
 }
 
-private fun statusLabel(status: String) = status.replaceFirstChar { it.uppercase() }
+private fun statusLabel(status: String) =
+    if (status == "completed") "Closed" else status.replaceFirstChar { it.uppercase() }
 
 private fun eventDates(event: AppEvent): String {
     val start = event.start_date?.let { Fmt.prettyDate(it) }
@@ -191,33 +193,80 @@ fun EventsScreen(vm: AppViewModel, state: UiState, navController: NavHostControl
     }
 
     if (showJoin) {
-        var code by remember { mutableStateOf("") }
-        FormDialog(
-            title = "Join an event",
+        JoinEventDialog(
+            vm = vm,
             onDismiss = { showJoin = false },
-            confirmLabel = "Join",
-            confirmEnabled = code.isNotBlank(),
-            onConfirm = {
-                vm.joinByCode(code) { result ->
-                    result.onSuccess { event ->
-                        showJoin = false
-                        navController.navigate("event/${event.id}")
-                    }
-                }
+            onJoined = { eventId ->
+                showJoin = false
+                navController.navigate("event/$eventId")
             },
-        ) {
+        )
+    }
+}
+
+@Composable
+private fun JoinEventDialog(
+    vm: AppViewModel,
+    onDismiss: () -> Unit,
+    onJoined: (Int) -> Unit,
+) {
+    var code by remember { mutableStateOf("") }
+    var preview by remember { mutableStateOf<JoinPreview?>(null) }
+    var selectedMember by remember { mutableStateOf<Int?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    FormDialog(
+        title = if (preview == null) "Join an event" else "Join ${preview!!.event.name}",
+        onDismiss = onDismiss,
+        confirmLabel = if (preview == null) "Check code" else "Join event",
+        confirmEnabled = !busy && if (preview == null) code.isNotBlank() else true,
+        busy = busy,
+        onConfirm = {
+            error = null
+            if (preview == null) {
+                busy = true
+                vm.previewJoinCode(code) { result ->
+                    busy = false
+                    result.onSuccess { data ->
+                        preview = data
+                        if (data.already_joined) onJoined(data.event.id)
+                    }.onFailure { error = it.message ?: "Could not check the code" }
+                }
+            } else {
+                busy = true
+                vm.joinByCode(code, selectedMember) { result ->
+                    busy = false
+                    result.onSuccess { event -> onJoined(event.id) }
+                        .onFailure { error = it.message ?: "Could not join the event" }
+                }
+            }
+        },
+    ) {
+        if (preview == null) {
             Text(
                 "Ask the organiser for their 6-character code.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            FinanceField(
-                code,
-                { code = it.uppercase().take(8) },
-                "Event code",
-                placeholder = "ABC123",
+            FinanceField(code, { code = it.uppercase().take(8) }, "Event code", placeholder = "ABC123")
+        } else {
+            Text(
+                "Are you already on the member list?",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FilterChipMini("No — add me as a new member", selectedMember == null) { selectedMember = null }
+            preview!!.members.forEach { member ->
+                FilterChipMini(member.name, selectedMember == member.id) { selectedMember = member.id }
+            }
+            Text(
+                "Choosing your name keeps your existing expenses and balance linked to you.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        error?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = FT.Red) }
     }
 }
 
@@ -229,7 +278,7 @@ fun EventEditor(vm: AppViewModel, existing: AppEvent?, onDismiss: () -> Unit) {
     var hasEnd by remember { mutableStateOf(existing?.end_date != null) }
     var endDate by remember { mutableStateOf(existing?.end_date ?: LocalDate.now().plusDays(3).toString()) }
     var budget by remember { mutableStateOf(existing?.budget?.let { trimAmount(it) } ?: "") }
-    var status by remember { mutableStateOf(existing?.status ?: "planning") }
+    var status by remember { mutableStateOf(existing?.status ?: "active") }
     var memberInput by remember { mutableStateOf("") }
     var members by remember {
         mutableStateOf(existing?.members?.map { it.name }?.toMutableList() ?: mutableListOf<String>())

@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from flask import Blueprint, request, jsonify, send_file
 from sqlalchemy import func
 from app.extensions import db
@@ -13,8 +13,19 @@ import csv
 reports_api = Blueprint('reports_api', __name__)
 
 
-def get_date_range(period, year=None, month=None):
+def get_date_range(period, year=None, month=None, date_from=None, date_to=None):
     today = date.today()
+    if date_from or date_to:
+        try:
+            start = datetime.strptime(date_from, '%Y-%m-%d').date() if date_from else today
+            end = datetime.strptime(date_to, '%Y-%m-%d').date() if date_to else today
+        except ValueError:
+            raise ValueError('Dates must be YYYY-MM-DD')
+        if start > end:
+            start, end = end, start
+        if (end - start).days > 366:
+            raise ValueError('Date range cannot exceed 366 days')
+        return start, end
     if period == 'daily':
         return today, today
     elif period == 'weekly':
@@ -65,7 +76,12 @@ def spending_report(current_user):
     period = request.args.get('period', 'monthly')
     year = request.args.get('year', type=int)
     month = request.args.get('month', type=int)
-    start, end = get_date_range(period, year, month)
+    date_from = request.args.get('date_from')
+    date_to = request.args.get('date_to')
+    try:
+        start, end = get_date_range(period, year, month, date_from, date_to)
+    except ValueError as exc:
+        return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': str(exc)}}), 400
 
     breakdown = db.session.query(
         Expense.category_id,
@@ -114,7 +130,12 @@ def income_expense_report(current_user):
     period = request.args.get('period', 'monthly')
     year = request.args.get('year', type=int)
     month = request.args.get('month', type=int)
-    start, end = get_date_range(period, year, month)
+    date_from = request.args.get('date_from')
+    date_to = request.args.get('date_to')
+    try:
+        start, end = get_date_range(period, year, month, date_from, date_to)
+    except ValueError as exc:
+        return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': str(exc)}}), 400
 
     total_expense = db.session.query(func.sum(Expense.amount)).filter(
         Expense.user_id == current_user.id, Expense.date >= start, Expense.date <= end
@@ -153,19 +174,47 @@ def savings_report(current_user):
         description: Savings trend data
     """
     today = date.today()
-    result = []
-    for i in range(5, -1, -1):
-        m = today.month - i
-        y = today.year
-        while m <= 0:
-            m += 12
-            y -= 1
-        start = date(y, m, 1)
-        if m == 12:
-            end = date(y + 1, 1, 1) - timedelta(days=1)
-        else:
-            end = date(y, m + 1, 1) - timedelta(days=1)
+    date_from = request.args.get('date_from')
+    date_to = request.args.get('date_to')
+    explicit = bool(date_from or date_to)
+    try:
+        range_start, range_end = get_date_range('monthly', None, None, date_from, date_to)
+    except ValueError as exc:
+        return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': str(exc)}}), 400
 
+    if explicit:
+        months = []
+        y, m = range_start.year, range_start.month
+        while (y, m) <= (range_end.year, range_end.month):
+            start = date(y, m, 1)
+            if m == 12:
+                end = date(y + 1, 1, 1) - timedelta(days=1)
+            else:
+                end = date(y, m + 1, 1) - timedelta(days=1)
+            bucket_start = max(start, range_start) if (y, m) == (range_start.year, range_start.month) else start
+            bucket_end = min(end, range_end) if (y, m) == (range_end.year, range_end.month) else end
+            months.append((bucket_start, bucket_end))
+            m += 1
+            if m > 12:
+                m = 1
+                y += 1
+    else:
+        months = []
+        for i in range(5, -1, -1):
+            m = today.month - i
+            y = today.year
+            while m <= 0:
+                m += 12
+                y -= 1
+            start = date(y, m, 1)
+            if m == 12:
+                end = date(y + 1, 1, 1) - timedelta(days=1)
+            else:
+                end = date(y, m + 1, 1) - timedelta(days=1)
+            months.append((start, end))
+
+    result = []
+    for start, end in months:
         exp = db.session.query(func.sum(Expense.amount)).filter(
             Expense.user_id == current_user.id, Expense.date >= start, Expense.date <= end
         ).scalar() or 0
@@ -202,7 +251,15 @@ def heatmap(current_user):
         description: Heatmap data by day of week
     """
     today = date.today()
-    start = today - timedelta(days=90)
+    date_from = request.args.get('date_from')
+    date_to = request.args.get('date_to')
+    try:
+        start, end = get_date_range('monthly', None, None, date_from, date_to)
+    except ValueError as exc:
+        return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': str(exc)}}), 400
+    if not (date_from or date_to):
+        start = today - timedelta(days=90)
+        end = today
 
     expenses = db.session.query(
         func.strftime('%w', Expense.date).label('day_of_week'),
@@ -210,6 +267,7 @@ def heatmap(current_user):
     ).filter(
         Expense.user_id == current_user.id,
         Expense.date >= start,
+        Expense.date <= end,
     ).group_by('day_of_week').all()
 
     days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -245,7 +303,12 @@ def export_report(current_user):
     format_type = request.args.get('format', 'csv')
     year = request.args.get('year', type=int)
     month = request.args.get('month', type=int)
-    start, end = get_date_range(period, year, month)
+    date_from = request.args.get('date_from')
+    date_to = request.args.get('date_to')
+    try:
+        start, end = get_date_range(period, year, month, date_from, date_to)
+    except ValueError as exc:
+        return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': str(exc)}}), 400
 
     expenses = Expense.query.filter(
         Expense.user_id == current_user.id,

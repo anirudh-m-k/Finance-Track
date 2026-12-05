@@ -1,5 +1,5 @@
-from datetime import date, timedelta
-from flask import Blueprint, jsonify
+from datetime import date, datetime, timedelta
+from flask import Blueprint, jsonify, request
 from sqlalchemy import func
 from app.extensions import db
 from app.models.expense import Expense
@@ -11,6 +11,24 @@ from app.models.recurring import RecurringTransaction
 from app.utils.decorators import token_required
 
 dashboard_api = Blueprint('dashboard_api', __name__)
+
+
+def _requested_range(default_start, default_end):
+    """Optional ?date_from&date_to override, validated and capped at one year."""
+    raw_from = request.args.get('date_from')
+    raw_to = request.args.get('date_to')
+    if not raw_from and not raw_to:
+        return default_start, default_end, False
+    try:
+        start = datetime.strptime(raw_from, '%Y-%m-%d').date() if raw_from else default_start
+        end = datetime.strptime(raw_to, '%Y-%m-%d').date() if raw_to else default_end
+    except ValueError:
+        raise ValueError('Dates must be YYYY-MM-DD')
+    if start > end:
+        start, end = end, start
+    if (end - start).days > 366:
+        raise ValueError('Date range cannot exceed 366 days')
+    return start, end, True
 
 
 @dashboard_api.route('/summary', methods=['GET'])
@@ -48,6 +66,34 @@ def summary(current_user):
     """
     today = date.today()
     month_start = date(today.year, today.month, 1)
+    try:
+        range_start, range_end, is_custom = _requested_range(month_start, today)
+    except ValueError as exc:
+        return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': str(exc)}}), 400
+
+    period_expenses = db.session.query(func.sum(Expense.amount)).filter(
+        Expense.user_id == current_user.id,
+        Expense.date >= range_start,
+        Expense.date <= range_end,
+    ).scalar() or 0
+    period_income = db.session.query(func.sum(Income.amount)).filter(
+        Income.user_id == current_user.id,
+        Income.date >= range_start,
+        Income.date <= range_end,
+    ).scalar() or 0
+    expense_count = Expense.query.filter(
+        Expense.user_id == current_user.id,
+        Expense.date >= range_start,
+        Expense.date <= range_end,
+    ).count()
+    income_count = Income.query.filter(
+        Income.user_id == current_user.id,
+        Income.date >= range_start,
+        Income.date <= range_end,
+    ).count()
+    period_savings_rate = (
+        (float(period_income) - float(period_expenses)) / float(period_income) * 100
+    ) if float(period_income) > 0 else 0
 
     total_balance = db.session.query(func.sum(Account.balance)).filter(
         Account.user_id == current_user.id, Account.is_active == True
@@ -94,6 +140,17 @@ def summary(current_user):
             'savings_rate': round(savings_rate, 1),
             'savings_pot_total': float(savings_pot_total),
             'goal_progress': round(avg_goal_progress, 1),
+            'range': {
+                'date_from': range_start.isoformat(),
+                'date_to': range_end.isoformat(),
+                'is_custom': is_custom,
+            },
+            'period_expenses': float(period_expenses),
+            'period_income': float(period_income),
+            'period_net': float(period_income) - float(period_expenses),
+            'period_savings_rate': round(period_savings_rate, 1),
+            'expense_count': expense_count,
+            'income_count': income_count,
         }
     }), 200
 
@@ -115,6 +172,13 @@ def charts(current_user):
     from app.models.category import Category
     today = date.today()
     month_start = date(today.year, today.month, 1)
+    try:
+        range_start, range_end, is_custom = _requested_range(month_start, today)
+    except ValueError as exc:
+        return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': str(exc)}}), 400
+
+    category_start = range_start if is_custom else month_start
+    category_end = range_end if is_custom else today
 
     expense_by_category = db.session.query(
         Expense.category_id,
@@ -122,7 +186,8 @@ def charts(current_user):
         func.sum(Expense.amount).label('total')
     ).outerjoin(Category, Expense.category_id == Category.id).filter(
         Expense.user_id == current_user.id,
-        Expense.date >= month_start,
+        Expense.date >= category_start,
+        Expense.date <= category_end,
     ).group_by(Expense.category_id).all()
 
     income_sources = db.session.query(
@@ -131,24 +196,50 @@ def charts(current_user):
         func.sum(Income.amount).label('total')
     ).outerjoin(Category, Income.category_id == Category.id).filter(
         Income.user_id == current_user.id,
-        Income.date >= month_start,
+        Income.date >= category_start,
+        Income.date <= category_end,
     ).group_by(Income.category_id).all()
 
+    if is_custom:
+        trend_start, trend_end = range_start, range_end
+    else:
+        trend_start, trend_end = today - timedelta(days=6), today
+
+    daily_rows = db.session.query(
+        Expense.date, func.sum(Expense.amount).label('total')
+    ).filter(
+        Expense.user_id == current_user.id,
+        Expense.date >= trend_start,
+        Expense.date <= trend_end,
+    ).group_by(Expense.date).all()
+    daily_map = {row[0]: float(row[1]) for row in daily_rows}
     weekly_trend = []
-    for i in range(6, -1, -1):
-        d = today - timedelta(days=i)
-        day_expense = db.session.query(func.sum(Expense.amount)).filter(
-            Expense.user_id == current_user.id, Expense.date == d
-        ).scalar() or 0
-        weekly_trend.append({'date': d.isoformat(), 'amount': float(day_expense)})
+    cursor = trend_start
+    while cursor <= trend_end:
+        weekly_trend.append({'date': cursor.isoformat(), 'amount': daily_map.get(cursor, 0.0)})
+        cursor += timedelta(days=1)
+
+    if is_custom:
+        month_starts = []
+        y, m = range_start.year, range_start.month
+        while (y, m) <= (range_end.year, range_end.month):
+            month_starts.append((y, m))
+            m += 1
+            if m > 12:
+                m = 1
+                y += 1
+    else:
+        month_starts = []
+        for i in range(5, -1, -1):
+            m = today.month - i
+            y = today.year
+            while m <= 0:
+                m += 12
+                y -= 1
+            month_starts.append((y, m))
 
     monthly_comparison = []
-    for i in range(5, -1, -1):
-        m = today.month - i
-        y = today.year
-        while m <= 0:
-            m += 12
-            y -= 1
+    for y, m in month_starts:
         m_start = date(y, m, 1)
         if m == 12:
             m_end = date(y + 1, 1, 1) - timedelta(days=1)
@@ -173,7 +264,13 @@ def charts(current_user):
             'expense_by_category': [{'category_id': c[0], 'category_name': c[1] or 'Uncategorized', 'total': float(c[2])} for c in expense_by_category],
             'income_sources': [{'category_id': c[0], 'category_name': c[1] or 'Uncategorized', 'total': float(c[2])} for c in income_sources],
             'weekly_trend': weekly_trend,
+            'daily_trend': weekly_trend,
             'monthly_comparison': monthly_comparison,
+            'range': {
+                'date_from': range_start.isoformat(),
+                'date_to': range_end.isoformat(),
+                'is_custom': is_custom,
+            },
         }
     }), 200
 

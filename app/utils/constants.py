@@ -43,7 +43,7 @@ DEFAULT_EVENT_CATEGORIES = [
     {'name': 'Miscellaneous', 'icon': 'more-horizontal', 'color': '#94a3b8'},
 ]
 
-EVENT_STATUSES = ['planning', 'active', 'completed', 'archived']
+EVENT_STATUSES = ['planning', 'active', 'completed', 'closed', 'archived']
 SPLIT_TYPES = ['equal', 'custom', 'percentage']
 
 PAYMENT_METHODS = [

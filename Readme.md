@@ -4,6 +4,92 @@
 
 ---
 
+## Recent updates — December 2026
+
+### Dashboard period analytics
+`/dashboard/summary` and `/dashboard/charts` now accept optional
+`date_from` / `date_to` (`YYYY-MM-DD`). The web dashboard has presets for this
+month, last month, last 3 months, this year and custom dates. Responses keep the
+old keys for compatibility and add `range`, `period_expenses`, `period_income`,
+`period_net`, `period_savings_rate`, `expense_count`, `income_count`,
+`daily_trend`.
+
+### Filtered totals
+`GET /expenses`, `GET /income` and `GET /events/{id}/expenses` now return:
+
+```json
+"summary": { "total_amount": 1234.5, "count": 12 }
+```
+
+The sum uses the same filters as the list (search, category, dates, payment
+method/member). The web pages show it next to the Add button when a filter is
+active.
+
+### Reports
+All report endpoints (`spending`, `income-expense`, `savings`, `heatmap`) accept
+`date_from` / `date_to`; CSV export accepts the same range and PDF already did.
+The reports page uses one range control for the page and both exports, so the
+on-screen totals and the files always agree.
+
+### Events
+- Analytics page now consumes the real `/events/{id}/dashboard` fields
+  (`category_breakdown[].total`, `daily_spending[].total`,
+  `member_spending[].paid/owed/net`) and adds budget burn/projection.
+- `GET /events/{id}/dashboard` also returns a `budget` object with
+  `total`, `spent`, `remaining`, `percent_used`, `daily_burn`,
+  `projected_total`, `days_elapsed`, `days_remaining`.
+- Statuses are explicit: `planning`, `active`, `closed` (legacy `completed` is
+  treated as `closed`; `archived` remains readable). The event page has an
+  owner-only segmented Planning / Active / Closed control.
+- Planned events automatically move to `active` when `start_date` arrives and to
+  `closed` after `end_date`; a manually closed event is never reopened.
+- `GET /events?status=closed` includes legacy `completed` events.
+- Joining by code supports existing members:
+  - `GET /events/join-by-code/{code}` previews the event and unclaimed members.
+  - `POST /events/join-by-code` accepts an optional `member_id` to link the
+    signed-in user to a member already created by the organiser.
+- Event expense lists include the filtered `summary` total.
+- Analytics includes an event snapshot, category amounts beside the chart and a
+  dynamic savings trend for the selected report range.
+- Settlements and member balances use plain-language rows
+  ("A pays B ₹X"), paid/share/balance columns, and the app's theme colours.
+
+### Mobile compatibility
+All API changes are additive. Existing Android builds continue to work;
+the new fields and endpoints are ready for the mobile dashboard picker, filtered
+totals, report range, event analytics, status control and join chooser.
+
+---
+
+## API documentation
+
+- [`docs/API_INVENTORY_2026-12.md`](docs/API_INVENTORY_2026-12.md) — complete generated list of all 120 registered API routes
+- [`docs/WEB_TO_MOBILE_2026-12.md`](docs/WEB_TO_MOBILE_2026-12.md) — detailed contracts and Android integration checklist
+- Swagger UI: `/api/docs` · OpenAPI spec: `/api/spec`
+
+## Mobile integration notes
+
+See [`docs/WEB_TO_MOBILE_2026-12.md`](docs/WEB_TO_MOBILE_2026-12.md) for the complete list of web/API changes, Android screens to add, and compatibility notes.
+
+## Branding assets
+
+The site uses `FinanceTrack-logo.png` (wallet mark) everywhere:
+
+| Asset | Path |
+|---|---|
+| UI logo | `app/static/img/logo.png` (256×256) |
+| PWA / manifest | `app/static/img/logo-192.png`, `logo-512.png` |
+| Favicons | `app/static/img/favicon.ico`, `favicon-16.png`, `favicon-32.png` |
+| Apple touch icon | `app/static/img/apple-touch-icon.png` |
+| Web manifest | `app/static/site.webmanifest` |
+
+Favicon and manifest links live in `base.html`, `base_public.html` and
+`admin/base.html`; the sidebar, landing page, auth pages, terms/privacy pages and
+admin sidebar render the logo image directly. Regenerate derivatives from the
+source PNG with Pillow if the logo changes.
+
+## Table of Contents
+
 ## Table of Contents
 
 1. [High-Level Overview & Tech Stack](#1-high-level-overview--tech-stack)
@@ -843,13 +929,13 @@ erDiagram
 
 #### `app/api/dashboard.py` — Dashboard (3 endpoints)
 - **Summary**: Returns total balance, today's expenses/income, monthly totals, savings rate, savings pot total, average goal progress.
-- **Charts**: Returns expense-by-category breakdown, income sources, 7-day trend, 6-month comparison.
+- **Charts**: Returns expense-by-category breakdown, income sources, daily trend and monthly comparison for the selected period.
 - **Insights**: Generates actionable insights (week-over-week spending changes, upcoming recurring dues, goal deadline projections).
 
 #### `app/api/reports.py` — Reports (5 endpoints)
 - **Spending**: Breakdown by category for a given period.
 - **Income-Expense**: Comparison with net savings and savings rate.
-- **Savings**: 6-month savings trend.
+- **Savings**: savings trend for the selected report range (legacy six-month fallback when no dates are sent).
 - **Heatmap**: Spending by day of week (last 90 days).
 - **Export**: CSV download with CSV injection prevention (formula character prefixing).
 
@@ -1467,12 +1553,35 @@ Authorization: Bearer <jwt_token>
 
 ---
 
+#### Health (`/health`, `/api/v1/health`)
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| GET | `/health` | No | Uptime monitor alias |
+| GET | `/api/v1/health` | No | Service + database health |
+
+Response:
+
+```json
+{
+  "status": "ok",
+  "service": "FinanceTrack",
+  "database": "ok",
+  "time": "2026-12-05T14:57:29+00:00"
+}
+```
+
+Returns `503` with `"status": "degraded"` if `SELECT 1` fails. Both routes are
+rate-limit exempt.
+
+---
+
 #### Dashboard (`/api/v1/dashboard`)
 
 | Method | Endpoint | Auth | Description |
 |---|---|---|---|
-| GET | `/dashboard/summary` | Yes | Summary cards |
-| GET | `/dashboard/charts` | Yes | Chart data |
+| GET | `/dashboard/summary?date_from=&date_to=` | Yes | Summary cards and period totals |
+| GET | `/dashboard/charts?date_from=&date_to=` | Yes | Chart data for the period |
 | GET | `/dashboard/insights` | Yes | Smart insights |
 
 **Summary Response:**
@@ -1487,7 +1596,14 @@ Authorization: Bearer <jwt_token>
     "monthly_income": 75000.00,
     "savings_rate": 53.3,
     "savings_pot_total": 45000.00,
-    "goal_progress": 62.5
+    "goal_progress": 62.5,
+    "range": {"date_from": "2026-11-01", "date_to": "2026-11-30", "is_custom": true},
+    "period_expenses": 24500.00,
+    "period_income": 60000.00,
+    "period_net": 35500.00,
+    "period_savings_rate": 59.2,
+    "expense_count": 42,
+    "income_count": 3
   }
 }
 ```
@@ -1500,11 +1616,13 @@ Authorization: Bearer <jwt_token>
 |---|---|---|---|
 | GET | `/reports/spending` | Yes | Spending by category |
 | GET | `/reports/income-expense` | Yes | Income vs expense |
-| GET | `/reports/savings` | Yes | 6-month savings trend |
+| GET | `/reports/savings?date_from=&date_to=` | Yes | Savings trend for the range (legacy default: 6 months) |
 | GET | `/reports/heatmap` | Yes | Spending heatmap (day of week) |
-| GET | `/reports/export` | Yes | CSV export |
+| GET | `/reports/export?date_from=&date_to=&format=csv` | Yes | CSV export |
 
-**Query Parameters:** `period` (daily/weekly/monthly/yearly), `year`, `month`
+**Query Parameters:** `date_from`, `date_to` (preferred), or legacy
+`period` (daily/weekly/monthly/yearly), `year`, `month`. All report endpoints
+accept the same explicit range so the page and exports agree.
 
 ---
 

@@ -17,7 +17,9 @@ import com.financetrack.data.CalendarEvent
 import com.financetrack.data.Category
 import com.financetrack.data.DashboardData
 import com.financetrack.data.EventDraft
+import com.financetrack.data.EventDashboard
 import com.financetrack.data.EventExpenseDraft
+import com.financetrack.data.JoinPreview
 import com.financetrack.data.EventTransfer
 import com.financetrack.data.Expense
 import com.financetrack.data.ExpenseDraft
@@ -40,7 +42,10 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 data class AppData(
     val accounts: List<Account> = emptyList(),
@@ -112,6 +117,85 @@ class AppViewModel(context: Context) : ViewModel() {
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
+    private val _eventDashboards = MutableStateFlow<Map<Int, EventDashboard>>(emptyMap())
+    val eventDashboards: StateFlow<Map<Int, EventDashboard>> = _eventDashboards.asStateFlow()
+
+    data class UpdateUiState(
+        val checking: Boolean = false,
+        val info: com.financetrack.update.UpdateInfo? = null,
+        val downloading: Boolean = false,
+        val progress: Int = 0,
+        val readyFile: File? = null,
+        val upToDate: Boolean = false,
+        val error: String? = null,
+    )
+
+    private val updateStore = com.financetrack.update.UpdateStore(appContext)
+    private val _update = MutableStateFlow(UpdateUiState(info = updateStore.load()))
+    val updateState: StateFlow<UpdateUiState> = _update.asStateFlow()
+
+    fun refreshStoredUpdate() {
+        if (_update.value.info == null) _update.value = _update.value.copy(info = updateStore.load())
+    }
+
+    fun checkForUpdates() {
+        if (_update.value.checking) return
+        viewModelScope.launch {
+            _update.value = _update.value.copy(checking = true, error = null, upToDate = false)
+            val result = withContext(Dispatchers.IO) {
+                runCatching { com.financetrack.update.UpdateChecker().latest() }
+            }
+            result.onSuccess { info ->
+                updateStore.save(info)
+                _update.value = _update.value.copy(
+                    checking = false,
+                    info = info,
+                    upToDate = info == null,
+                )
+            }.onFailure { failure ->
+                _update.value = _update.value.copy(
+                    checking = false,
+                    error = failure.message ?: "Could not check for updates",
+                )
+            }
+        }
+    }
+
+    fun downloadUpdate() {
+        val info = _update.value.info ?: return
+        if (_update.value.downloading) return
+        viewModelScope.launch {
+            _update.value = _update.value.copy(downloading = true, progress = 0, error = null)
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    com.financetrack.update.UpdateInstaller(appContext).download(info) { progress ->
+                        _update.value = _update.value.copy(progress = progress)
+                    }
+                }
+            }
+            result.onSuccess { file ->
+                _update.value = _update.value.copy(downloading = false, progress = 100, readyFile = file)
+            }.onFailure { failure ->
+                _update.value = _update.value.copy(
+                    downloading = false,
+                    error = failure.message ?: "Download failed",
+                )
+            }
+        }
+    }
+
+    fun installUpdate() {
+        val file = _update.value.readyFile ?: return
+        val installer = com.financetrack.update.UpdateInstaller(appContext)
+        if (!installer.canInstall()) {
+            runCatching { installer.unknownSourcesIntent()?.let { appContext.startActivity(it) } }
+            _messages.tryEmit("Allow FinanceTrack to install unknown apps, then tap Install again.")
+            return
+        }
+        runCatching { installer.install(file) }
+            .onFailure { _messages.tryEmit(it.message ?: "Could not open the installer") }
+    }
+
     private val _loginError = MutableStateFlow<String?>(null)
     val loginError: StateFlow<String?> = _loginError.asStateFlow()
 
@@ -121,6 +205,8 @@ class AppViewModel(context: Context) : ViewModel() {
     init {
         session.tokens.token()?.let { restoreFromCache() }
         if (session.signedIn.value) refresh()
+        // Surface an update banner immediately; the worker continues hourly checks.
+        checkForUpdates()
     }
 
     // ---------- auth ----------
@@ -170,6 +256,44 @@ class AppViewModel(context: Context) : ViewModel() {
     }
 
     // ---------- reads ----------
+
+    fun loadDashboard(dateFrom: String? = null, dateTo: String? = null) {
+        viewModelScope.launch {
+            runCatching { serverRepo().dashboard(dateFrom, dateTo) }
+                .onSuccess { dashboard ->
+                    _state.value = _state.value.copy(data = _state.value.data.copy(dashboard = dashboard))
+                }
+                .onFailure { failure ->
+                    if (failure is ApiException && failure.isAuthError) endSession()
+                    else _messages.emit(failure.message ?: "Could not load dashboard")
+                }
+        }
+    }
+
+    fun loadEventAnalytics(eventId: Int) {
+        viewModelScope.launch {
+            runCatching { serverRepo().eventDashboard(eventId) }
+                .onSuccess { data ->
+                    _eventDashboards.value = _eventDashboards.value + (eventId to data)
+                }
+                .onFailure { _messages.emit(it.message ?: "Could not load analytics") }
+        }
+    }
+
+    fun updateEventStatus(eventId: Int, status: String) {
+        viewModelScope.launch {
+            runCatching {
+                serverRepo().updateEventStatus(eventId, status)
+                serverRepo().eventDetail(eventId)
+            }.onSuccess { detail ->
+                _state.value = _state.value.copy(
+                    data = _state.value.data.copy(
+                        events = _state.value.data.events.filter { it.id != eventId } + detail,
+                    ),
+                )
+            }.onFailure { _messages.emit(it.message ?: "Could not update status") }
+        }
+    }
 
     fun refresh() {
         viewModelScope.launch {
@@ -395,10 +519,18 @@ class AppViewModel(context: Context) : ViewModel() {
         }
     }
 
-    fun joinByCode(code: String, onResult: (Result<AppEvent>) -> Unit) {
+    fun previewJoinCode(code: String, onResult: (Result<JoinPreview>) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching { serverRepo().previewJoinCode(code) }
+            result.exceptionOrNull()?.let { _messages.emit(it.message ?: "Could not check the code") }
+            onResult(result)
+        }
+    }
+
+    fun joinByCode(code: String, memberId: Int? = null, onResult: (Result<AppEvent>) -> Unit) {
         viewModelScope.launch {
             val result = runCatching {
-                val joined = serverRepo().joinByCode(code.trim().uppercase())
+                val joined = serverRepo().joinByCode(code.trim().uppercase(), memberId)
                 // Refresh *before* navigating so the list is already up to date.
                 refreshNow()
                 joined

@@ -25,6 +25,7 @@ def can_access_event(event, user_id):
 @token_required
 def list_events(current_user):
     """List events: owned by user OR joined via invite code."""
+    EventService.sync_statuses()
     page = request.args.get('page', 1, type=int)
     per_page = request.args.get('per_page', 20, type=int)
     status = request.args.get('status')
@@ -41,13 +42,15 @@ def list_events(current_user):
         )
     )
     if status:
-        query = query.filter(Event.status == status)
+        if status == 'closed':
+            query = query.filter(Event.status.in_(['closed', 'completed']))
+        else:
+            query = query.filter(Event.status == status)
     query = query.order_by(Event.created_at.desc())
     pagination = query.paginate(page=page, per_page=per_page, error_out=False)
 
     events = []
     for e in pagination.items:
-        EventService.update_status_on_fetch(e)
         events.append(e.to_dict())
 
     return jsonify({
@@ -96,10 +99,10 @@ def create_event(current_user):
 @token_required
 def get_event(current_user, event_id):
     """Get event details."""
+    EventService.sync_statuses()
     event = Event.query.get_or_404(event_id)
     if not can_access_event(event, current_user.id):
         return jsonify({'success': False, 'error': {'code': 'FORBIDDEN', 'message': 'Access denied'}}), 403
-    EventService.update_status_on_fetch(event)
     return jsonify({'success': True, 'data': event.to_dict()}), 200
 
 
@@ -152,6 +155,40 @@ def delete_event(current_user, event_id):
     return jsonify({'success': True, 'message': 'Event deleted successfully'}), 200
 
 
+@events_api.route('/join-by-code/<string:code>', methods=['GET'])
+@token_required
+def preview_join_code(current_user, code):
+    """Preview an invite code: event name and unclaimed member slots."""
+    from app.models.event_join_code import EventJoinCode
+    from app.models.event_member import EventMember
+
+    join_code = EventJoinCode.query.filter_by(code=code.strip().upper(), is_active=True).first()
+    if not join_code:
+        return jsonify({'success': False, 'error': {'code': 'INVALID_CODE', 'message': 'Invalid or inactive join code'}}), 400
+    if join_code.expires_at and join_code.expires_at < datetime.utcnow():
+        return jsonify({'success': False, 'error': {'code': 'INVALID_CODE', 'message': 'Join code has expired'}}), 400
+    if join_code.max_uses and join_code.current_uses >= join_code.max_uses:
+        return jsonify({'success': False, 'error': {'code': 'INVALID_CODE', 'message': 'Join code has reached maximum uses'}}), 400
+
+    event = Event.query.get_or_404(join_code.event_id)
+    already_joined = EventParticipation.query.filter_by(
+        event_id=event.id, user_id=current_user.id
+    ).first() is not None
+    members = EventMember.query.filter_by(event_id=event.id).order_by(EventMember.created_at).all()
+    unclaimed = [
+        {'id': m.id, 'name': m.name, 'color': m.color, 'linked_user_id': m.linked_user_id}
+        for m in members if not m.linked_user_id
+    ]
+    return jsonify({
+        'success': True,
+        'data': {
+            'event': {'id': event.id, 'name': event.name, 'member_count': len(members)},
+            'members': unclaimed,
+            'already_joined': already_joined,
+        }
+    }), 200
+
+
 @events_api.route('/join-by-code', methods=['POST'])
 @token_required
 def join_event_by_code(current_user):
@@ -161,7 +198,13 @@ def join_event_by_code(current_user):
     if not code:
         return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': 'Join code is required'}}), 400
 
-    event, error = EventService.join_event_by_code(code, current_user.id)
+    member_id = data.get('member_id')
+    if member_id is not None:
+        try:
+            member_id = int(member_id)
+        except (TypeError, ValueError):
+            return jsonify({'success': False, 'error': {'code': 'VALIDATION_ERROR', 'message': 'member_id must be an integer'}}), 400
+    event, error = EventService.join_event_by_code(code, current_user.id, member_id=member_id)
     if error and not event:
         return jsonify({'success': False, 'error': {'code': 'INVALID_CODE', 'message': error}}), 400
 

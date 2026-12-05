@@ -95,9 +95,8 @@ async function handleLogin(e) {
         api.setUser(result.data.user);
 
         showFlash('Login successful!', 'success');
-        // Redirect admin to admin panel, regular users to dashboard
-        const redirectUrl = result.data.user.role === 'admin' ? '/admin' : '/dashboard';
-        setTimeout(() => window.location.href = redirectUrl, 500);
+        // Everyone lands on the normal dashboard; admin is reachable from the menu.
+        setTimeout(() => window.location.href = '/dashboard', 500);
     } catch (error) {
         const message = error.error?.message || 'Login failed';
         showFlash(message, 'error');

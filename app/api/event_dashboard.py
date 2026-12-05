@@ -20,6 +20,7 @@ def can_access_event(event, user_id):
 @token_required
 def get_dashboard(current_user, event_id):
     """Get full dashboard data for an event."""
+    EventService.sync_statuses()
     event = Event.query.get_or_404(event_id)
     if not can_access_event(event, current_user.id):
         return jsonify({'success': False, 'error': {'code': 'FORBIDDEN', 'message': 'Access denied'}}), 403

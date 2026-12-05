@@ -1,5 +1,7 @@
 package com.financetrack.ui
 
+import com.financetrack.BuildConfig
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Savings
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,8 +58,13 @@ fun SettingsScreen(vm: AppViewModel, state: UiState, navController: NavHostContr
     val theme by vm.session.theme.collectAsStateWithLifecycle()
     val email by vm.session.email.collectAsStateWithLifecycle()
     val role by vm.session.role.collectAsStateWithLifecycle()
+    val update by vm.updateState.collectAsStateWithLifecycle()
+    var showUpdate by remember { mutableStateOf(false) }
 
-    androidx.compose.runtime.LaunchedEffect(Unit) { vm.probeAdminAccess() }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        vm.probeAdminAccess()
+        vm.refreshStoredUpdate()
+    }
 
     var showCurrency by remember { mutableStateOf(false) }
     var showCategories by remember { mutableStateOf(false) }
@@ -154,6 +162,27 @@ fun SettingsScreen(vm: AppViewModel, state: UiState, navController: NavHostContr
             }
         }
 
+        item { GroupLabel("About") }
+        item {
+            FinanceCard(padding = 0) {
+                SettingRow(
+                    "Check for updates",
+                    when {
+                        update.checking -> "Checking…"
+                        update.info != null -> "v${update.info!!.versionName} available"
+                        update.upToDate -> "Up to date"
+                        else -> "Current ${BuildConfig.VERSION_NAME}"
+                    },
+                    Icons.Outlined.SystemUpdate,
+                ) {
+                    showUpdate = true
+                    vm.checkForUpdates()
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = .5f))
+                SettingRow("Current version", BuildConfig.VERSION_NAME, null) {}
+            }
+        }
+
         item { GroupLabel("Data") }
         item {
             FinanceCard(padding = 0) {
@@ -181,13 +210,61 @@ fun SettingsScreen(vm: AppViewModel, state: UiState, navController: NavHostContr
 
         item {
             Text(
-                "FinanceTrack 1.1.0 · connected to fintrack.dpdns.org",
+                "FinanceTrack ${BuildConfig.VERSION_NAME} · connected to fintrack.dpdns.org",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
         item { Spacer(Modifier.height(24.dp)) }
+    }
+
+    if (showUpdate) {
+        val info = update.info
+        FormDialog(
+            title = "App updates",
+            onDismiss = { showUpdate = false },
+            confirmLabel = when {
+                update.readyFile != null -> "Install"
+                info != null -> "Download"
+                else -> "Close"
+            },
+            confirmEnabled = !update.checking && !update.downloading && (update.readyFile != null || info != null || update.upToDate),
+            busy = update.checking || update.downloading,
+            onConfirm = {
+                when {
+                    update.readyFile != null -> vm.installUpdate()
+                    info != null -> vm.downloadUpdate()
+                    else -> showUpdate = false
+                }
+            },
+        ) {
+            Text("Current version: ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(6.dp))
+            when {
+                update.checking -> Text("Checking GitHub Releases…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                update.error != null -> Text(update.error!!, style = MaterialTheme.typography.bodyMedium, color = FT.Red)
+                update.upToDate -> Text("You're on the latest release.", style = MaterialTheme.typography.bodyMedium, color = FT.Green)
+                info != null -> {
+                    Text("Version ${info.versionName} is available", style = MaterialTheme.typography.titleMedium)
+                    Text(info.tag, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (info.notes.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(info.notes.take(500), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (update.downloading || update.readyFile != null) {
+                        Spacer(Modifier.height(10.dp))
+                        ProgressBar(update.progress / 100f, FT.Primary, height = 8)
+                        Text(
+                            if (update.readyFile != null) "Downloaded — tap Install" else "Downloading ${update.progress}%",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                else -> Text("Tap Check again to look for a newer release.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 
     if (showCurrency) {

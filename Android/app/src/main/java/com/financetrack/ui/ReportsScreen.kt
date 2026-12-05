@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.financetrack.data.Expense
 import com.financetrack.data.Income
+import com.financetrack.data.MonthlyComparison
 import com.financetrack.data.ReportMath
 import com.financetrack.ui.theme.FT
 import java.time.LocalDate
@@ -66,8 +67,29 @@ fun ReportsScreen(vm: AppViewModel, state: UiState) {
         ReportRange.THIS_MONTH -> listOf(now)
         ReportRange.LAST_MONTH -> listOf(now.minusMonths(1))
         ReportRange.LAST_3 -> listOf(now.minusMonths(2), now.minusMonths(1), now)
-        ReportRange.YEAR -> (0..11).map { now.minusMonths(it.toLong()) }
-        ReportRange.CUSTOM -> emptyList()
+        ReportRange.YEAR -> (0 until now.monthValue).map { YearMonth.of(now.year, it + 1) }
+        ReportRange.CUSTOM -> {
+            val start = runCatching { YearMonth.from(LocalDate.parse(fromDate)) }.getOrDefault(now)
+            val end = runCatching { YearMonth.from(LocalDate.parse(toDate)) }.getOrDefault(start)
+            if (start > end) emptyList() else generateSequence(start) { it.plusMonths(1) }
+                .takeWhile { it <= end }.toList()
+        }
+    }
+
+    val comparison: List<MonthlyComparison> = (if (range == ReportRange.CUSTOM) months else months).map { ym ->
+        val monthExpenses = state.data.expenses.filter {
+            runCatching { YearMonth.from(LocalDate.parse(it.date)) }.getOrNull() == ym
+        }.sumOf { it.amount }
+        val monthIncome = state.data.income.filter {
+            runCatching { YearMonth.from(LocalDate.parse(it.date)) }.getOrNull() == ym
+        }.sumOf { it.amount }
+        MonthlyComparison(
+            month = ym.month.name.lowercase().replaceFirstChar { it.uppercase() }.take(3),
+            year = ym.year,
+            expenses = monthExpenses,
+            income = monthIncome,
+            savings = monthIncome - monthExpenses,
+        )
     }
 
     fun inRange(date: String): Boolean {
@@ -182,12 +204,11 @@ fun ReportsScreen(vm: AppViewModel, state: UiState) {
                         Text("Income vs expense", style = MaterialTheme.typography.titleLarge)
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Last 6 months",
+                            "Selected range",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(14.dp))
-                        val comparison = ReportMath.monthlyComparison(state.data.expenses, state.data.income)
                         GroupedBarChart(
                             groups = comparison.map { Triple(it.month, it.income.toFloat(), it.expenses.toFloat()) },
                         )
@@ -230,7 +251,6 @@ fun ReportsScreen(vm: AppViewModel, state: UiState) {
                     FinanceCard {
                         Text("Monthly savings", style = MaterialTheme.typography.titleLarge)
                         Spacer(Modifier.height(12.dp))
-                        val comparison = ReportMath.monthlyComparison(state.data.expenses, state.data.income)
                         val maxAbs = comparison.maxOfOrNull { kotlin.math.abs(it.savings) }?.toFloat() ?: 1f
                         comparison.forEach { m ->
                             HorizontalBarRow(

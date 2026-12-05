@@ -27,8 +27,7 @@
     <button onclick="filterByStatus('')" id="tab-all" class="status-tab active px-4 py-2 rounded-lg text-sm font-medium transition-colors bg-primary-600 text-white">All</button>
     <button onclick="filterByStatus('planning')" id="tab-planning" class="status-tab px-4 py-2 rounded-lg text-sm font-medium transition-colors bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600">Planning</button>
     <button onclick="filterByStatus('active')" id="tab-active" class="status-tab px-4 py-2 rounded-lg text-sm font-medium transition-colors bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600">Active</button>
-    <button onclick="filterByStatus('completed')" id="tab-completed" class="status-tab px-4 py-2 rounded-lg text-sm font-medium transition-colors bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600">Completed</button>
-    <button onclick="filterByStatus('archived')" id="tab-archived" class="status-tab px-4 py-2 rounded-lg text-sm font-medium transition-colors bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600">Archived</button>
+    <button onclick="filterByStatus('closed')" id="tab-closed" class="status-tab px-4 py-2 rounded-lg text-sm font-medium transition-colors bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600">Closed</button>
   </div>
 
   <!-- Events grid -->
@@ -68,11 +67,17 @@
 let currentStatus = '';
 
 const STATUS_COLORS = {
-  planning: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
-  active: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-  completed: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-400',
-  archived: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400',
+  planning: 'bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-700/40 dark:text-slate-300 dark:border-slate-600/50',
+  active: 'bg-primary-50 text-primary-700 border border-primary-200 dark:bg-primary-900/30 dark:text-primary-300 dark:border-primary-800/60',
+  closed: 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800/60',
+  completed: 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800/60',
+  archived: 'bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800/60',
 };
+
+function statusLabel(status) {
+  if (status === 'completed') return 'closed';
+  return status || 'planning';
+}
 
 function filterByStatus(status) {
   currentStatus = status;
@@ -124,7 +129,7 @@ function renderEventCard(e) {
         <h3 class="font-bold text-gray-900 dark:text-white text-lg leading-tight group-hover:text-primary-600 dark:group-hover:text-primary-400 truncate">${escapeHtml(e.name)}</h3>
         <p class="text-xs font-medium text-gray-500 dark:text-gray-400 mt-1">${dateRange}</p>
       </div>
-      <span class="ml-2 px-2.5 py-0.5 rounded-full text-xs font-semibold ${statusColor} capitalize flex-shrink-0 border border-current/20">${e.status}</span>
+      <span class="ml-2 px-2.5 py-0.5 rounded-full text-xs font-semibold ${statusColor} capitalize flex-shrink-0">${statusLabel(e.status)}</span>
     </div>
 
     ${e.budget ? `
