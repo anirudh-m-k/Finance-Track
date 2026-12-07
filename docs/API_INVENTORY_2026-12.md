@@ -126,9 +126,9 @@ This is the completeness checklist for the API. It lists every registered API ro
 | GET | `/api/v1/settings` | JWT |  |
 | PUT | `/api/v1/settings` | JWT |  |
 | POST | `/api/v1/settings/backup` | JWT |  |
-| GET | `/api/v1/settings/categories` | JWT |  |
+| GET | `/api/v1/settings/categories` | JWT | Excludes categories hidden by this user. |
 | POST | `/api/v1/settings/categories` | JWT |  |
-| DELETE | `/api/v1/settings/categories/<int:cat_id>` | JWT |  |
+| DELETE | `/api/v1/settings/categories/<int:cat_id>` | JWT | Deletes a custom category or hides a default category for this user. |
 | POST | `/api/v1/settings/change-password` | JWT |  |
 | POST | `/api/v1/settings/delete-account` | JWT |  |
 | POST | `/api/v1/settings/export-data` | JWT |  |

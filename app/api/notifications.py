@@ -91,7 +91,16 @@ def mark_read(current_user, notif_id):
 @notifications_api.route('', methods=['DELETE'])
 @token_required
 def delete_all_notifications(current_user):
-    """Delete every notification for the signed-in user."""
+    """Delete every notification for the signed-in user.
+    ---
+    tags:
+      - Notifications
+    security:
+      - Bearer: []
+    responses:
+      200:
+        description: All notifications deleted; returns the deleted count
+    """
     deleted = Notification.query.filter_by(user_id=current_user.id).delete()
     db.session.commit()
     return jsonify({'success': True, 'deleted': deleted, 'message': 'All notifications deleted'}), 200

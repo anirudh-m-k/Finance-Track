@@ -115,7 +115,7 @@ def update_settings(current_user):
 @token_required
 def list_categories(current_user):
     """
-    List categories (default + custom)
+    List categories (default + custom), excluding categories hidden by this user.
     ---
     tags:
       - Settings
