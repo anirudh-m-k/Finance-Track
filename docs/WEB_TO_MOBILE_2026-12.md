@@ -412,9 +412,9 @@ Docs:
 
 ---
 
-## 8. Android 1.2.1 implementation status
+## 8. Android 1.2.2 implementation status
 
-Implemented in the Android client (`versionCode 4`, `versionName 1.2.1`):
+Implemented in the Android client (`versionCode 5`, `versionName 1.2.2`):
 
 - Dashboard period chips and API date parameters
 - Period expense/income/savings-rate cards and daily trend
@@ -428,14 +428,19 @@ Implemented in the Android client (`versionCode 4`, `versionName 1.2.1`):
 - Event Analytics tab (summary, categories, daily spend, budget burn, member contribution)
 - Join dialog with code preview and existing-member chooser
 - Clearer settlement wording and colours
-- Version labels read from `BuildConfig.VERSION_NAME` (1.2.1)
+- Version labels read from `BuildConfig.VERSION_NAME` (1.2.2)
 - In-app update checker: hourly WorkManager, banner, Settings dialog, download/checksum/install
+- Participant event status changes
+- Clear-all notifications
+- Per-user default category removal
+- Expense amount calculator
+- Budget detail History/Transactions screen
 - Launcher icon uses the FinanceTrack wallet mark
 - Launcher icon and login-screen logo replaced with the FinanceTrack wallet mark (adaptive icon, legacy/round mipmaps, login drawable)
 
 **Deployment dependency:** the production API must be updated before period selection, join preview, `closed` status and event budget analytics behave live. The APK is backward-compatible but those features fall back to old server behaviour until the web/API change is deployed.
 
-## 9. In-app update checker (Android 1.2.1)
+## 9. In-app update checker (Android 1.2.2)
 
 - GitHub repo: `anirudh-m-k/Finance-Track` (public)
 - Check: `GET https://api.github.com/repos/anirudh-m-k/Finance-Track/releases/latest`
@@ -451,7 +456,7 @@ Implemented in the Android client (`versionCode 4`, `versionName 1.2.1`):
 
 Current release `v1.0` contains `FinanceTrack-1.1.0-release.apk`, so newer
 builds correctly see no update until a correctly-versioned newer release is
-published. The repository owner must publish `v1.2.1` (or later) through GitHub using a matching tag and asset name. See `Android/README.md` → “Publishing a release”.
+published. The repository owner must publish `v1.2.2` (or later) through GitHub using a matching tag and asset name. See `Android/README.md` → “Publishing a release”.
 
 The app also schedules a one-time check at start-up so the update banner appears without waiting for the first hourly run.
 

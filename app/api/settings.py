@@ -1,3 +1,4 @@
+import json
 import os
 from flask import Blueprint, request, jsonify
 from app.extensions import db
@@ -10,6 +11,22 @@ from app.services.audit_service import log_audit
 from app.services.email_service import send_password_changed_email
 
 settings_api = Blueprint('settings_api', __name__)
+
+
+def _settings_for(user):
+    setting = Setting.query.filter_by(user_id=user.id).first()
+    if not setting:
+        setting = Setting(user_id=user.id)
+        db.session.add(setting)
+        db.session.commit()
+    return setting
+
+
+def _hidden_ids(setting):
+    try:
+        return set(int(x) for x in json.loads(setting.hidden_categories or '[]'))
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return set()
 
 
 @settings_api.route('', methods=['GET'])
@@ -119,7 +136,8 @@ def list_categories(current_user):
     )
     if type_filter:
         query = query.filter_by(type=type_filter)
-    categories = query.all()
+    hidden = _hidden_ids(_settings_for(current_user))
+    categories = [c for c in query.all() if c.id not in hidden]
     return jsonify({'success': True, 'data': [c.to_dict() for c in categories]}), 200
 
 
@@ -188,29 +206,17 @@ def add_category(current_user):
 @settings_api.route('/categories/<int:cat_id>', methods=['DELETE'])
 @token_required
 def delete_category(current_user, cat_id):
-    """
-    Delete a custom category
-    ---
-    tags:
-      - Settings
-    security:
-      - Bearer: []
-    parameters:
-      - name: cat_id
-        in: path
-        required: true
-        type: integer
-    responses:
-      200:
-        description: Category deleted
-      403:
-        description: Cannot delete default categories
-    """
+    """Remove a custom category, or hide a default category for this user."""
     category = Category.query.get_or_404(cat_id)
+    if category.is_default:
+        setting = _settings_for(current_user)
+        hidden = _hidden_ids(setting)
+        hidden.add(category.id)
+        setting.hidden_categories = json.dumps(sorted(hidden))
+        db.session.commit()
+        return jsonify({'success': True, 'hidden': True, 'message': 'Default category removed'}), 200
     if category.user_id != current_user.id:
         return jsonify({'success': False, 'error': {'code': 'FORBIDDEN', 'message': 'Access denied'}}), 403
-    if category.is_default:
-        return jsonify({'success': False, 'error': {'code': 'FORBIDDEN', 'message': 'Cannot delete default categories'}}), 403
     db.session.delete(category)
     db.session.commit()
     return jsonify({'success': True, 'message': 'Category deleted'}), 200

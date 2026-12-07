@@ -1,6 +1,6 @@
 # FinanceTrack API Inventory
 
-**Generated from the Flask URL map — 2026-12-05**
+**Generated from the Flask URL map — 2026-12-07**
 
 This is the completeness checklist for the API. It lists every registered API route; the detailed request/response contracts are in `Readme.md` and `docs/WEB_TO_MOBILE_2026-12.md`.
 
@@ -51,7 +51,7 @@ This is the completeness checklist for the API. It lists every registered API ro
 | POST | `/api/v1/events` | JWT | `status=closed` includes legacy completed events. |
 | DELETE | `/api/v1/events/<int:event_id>` | JWT | `PUT` accepts status planning/active/closed. |
 | GET | `/api/v1/events/<int:event_id>` | JWT | `PUT` accepts status planning/active/closed. |
-| PUT | `/api/v1/events/<int:event_id>` | JWT | `PUT` accepts status planning/active/closed. |
+| PUT | `/api/v1/events/<int:event_id>` | JWT | Owner can edit all fields; participants may change status only. |
 | GET | `/api/v1/events/<int:event_id>/categories` | JWT |  |
 | POST | `/api/v1/events/<int:event_id>/categories` | JWT |  |
 | DELETE | `/api/v1/events/<int:event_id>/categories/<int:category_id>` | JWT |  |
@@ -98,6 +98,7 @@ This is the completeness checklist for the API. It lists every registered API ro
 | GET | `/api/v1/income/<int:income_id>` | JWT |  |
 | PUT | `/api/v1/income/<int:income_id>` | JWT |  |
 | GET | `/api/v1/notifications` | JWT |  |
+| DELETE | `/api/v1/notifications` | JWT | Delete all notifications for the signed-in user (`deleted` count). |
 | DELETE | `/api/v1/notifications/<int:notif_id>` | JWT |  |
 | PUT | `/api/v1/notifications/<int:notif_id>/read` | JWT |  |
 | PUT | `/api/v1/notifications/read-all` | JWT |  |
@@ -143,3 +144,6 @@ This is the completeness checklist for the API. It lists every registered API ro
 - Join: `GET /events/join-by-code/{code}`, optional `member_id` on POST.
 - Event status: planning/active/closed; legacy completed maps to closed; auto-transition on fetch.
 - Health: `/health` and `/api/v1/health`, unauthenticated and rate-limit exempt.
+- Notifications: `DELETE /notifications` removes all notifications.
+- Categories: default categories can be hidden per user; `GET /settings/categories` omits hidden IDs.
+- Event status: participants may change status; other fields remain owner-only.

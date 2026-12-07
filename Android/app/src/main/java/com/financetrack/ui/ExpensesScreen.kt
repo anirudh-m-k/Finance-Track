@@ -22,11 +22,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -287,6 +289,7 @@ fun ExpenseEditorDialog(
         mutableStateOf(state.data.accounts.firstOrNull { it.id == existing?.account_id })
     }
     var confirmDelete by remember { mutableStateOf(false) }
+    var showCalculator by remember { mutableStateOf(false) }
 
     val parsed = amount.toDoubleOrNull()
     val valid = parsed != null && parsed > 0
@@ -316,13 +319,20 @@ fun ExpenseEditorDialog(
             }
         },
     ) {
-        FinanceField(
-            value = amount,
-            onValueChange = { amount = it.filter { c -> c.isDigit() || c == '.' } },
-            label = "Amount",
-            prefix = "₹",
-            keyboardType = KeyboardType.Decimal,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                FinanceField(
+                    value = amount,
+                    onValueChange = { amount = it.filter { c -> c.isDigit() || c == '.' } },
+                    label = "Amount",
+                    prefix = "₹",
+                    keyboardType = KeyboardType.Decimal,
+                )
+            }
+            TextButton(onClick = { showCalculator = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Icon(Icons.Outlined.Calculate, "Open calculator", Modifier.size(20.dp))
+            }
+        }
         FinanceField(merchant, { merchant = it }, "Merchant (optional)", placeholder = "Swiggy, Big Bazaar…")
         DateField("Date", date) { date = it }
         PickerField(
@@ -356,6 +366,14 @@ fun ExpenseEditorDialog(
                 onDismiss()
             },
             onDismiss = { confirmDelete = false },
+        )
+    }
+
+    if (showCalculator) {
+        CalculatorDialog(
+            initial = amount,
+            onDismiss = { showCalculator = false },
+            onUse = { value -> amount = value; showCalculator = false },
         )
     }
 }

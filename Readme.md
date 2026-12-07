@@ -63,7 +63,7 @@ totals, report range, event analytics, status control and join chooser.
 
 ## API documentation
 
-- [`docs/API_INVENTORY_2026-12.md`](docs/API_INVENTORY_2026-12.md) — complete generated list of all 120 registered API routes
+- [`docs/API_INVENTORY_2026-12.md`](docs/API_INVENTORY_2026-12.md) — complete generated list of all 121 registered API routes
 - [`docs/WEB_TO_MOBILE_2026-12.md`](docs/WEB_TO_MOBILE_2026-12.md) — detailed contracts and Android integration checklist
 - Swagger UI: `/api/docs` · OpenAPI spec: `/api/spec`
 

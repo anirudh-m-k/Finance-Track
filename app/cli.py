@@ -8,48 +8,62 @@ from app.models.setting import Setting
 from app.utils.constants import DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, DEFAULT_RECURRING_CATEGORIES
 
 
-def seed_default_categories():
-    """Seed default categories if none exist. Called automatically on startup."""
-    existing = Category.query.filter_by(is_default=True).count()
-    if existing > 0:
-        return
+def migrate_default_categories():
+    """Move legacy income Rental/Gifts defaults into expense categories."""
+    from app.models.income import Income
+    moved = ('Rental', 'Gifts')
+    for name in moved:
+        income = Category.query.filter_by(name=name, type='income', is_default=True).first()
+        if not income:
+            continue
+        expense = Category.query.filter_by(name=name, type='expense', is_default=True).first()
+        fallback = Category.query.filter_by(name='Other', type='income', is_default=True).first()
+        if fallback:
+            Income.query.filter_by(category_id=income.id).update(
+                {'category_id': fallback.id}, synchronize_session=False
+            )
+        if expense:
+            db.session.delete(income)
+        else:
+            income.type = 'expense'
+    db.session.commit()
 
+
+def seed_default_categories():
+    """Seed missing default categories without removing user changes."""
+    migrate_default_categories()
+    existing = {(c.name, c.type) for c in Category.query.filter_by(is_default=True).all()}
     count = 0
 
     for cat_data in DEFAULT_EXPENSE_CATEGORIES:
-        cat = Category(
-            name=cat_data['name'],
-            type='expense',
-            icon=cat_data.get('icon'),
-            color=cat_data.get('color'),
-            is_default=True,
-        )
-        db.session.add(cat)
+        if (cat_data['name'], 'expense') in existing:
+            continue
+        db.session.add(Category(
+            name=cat_data['name'], type='expense', icon=cat_data.get('icon'),
+            color=cat_data.get('color'), is_default=True,
+        ))
         count += 1
 
     for cat_data in DEFAULT_INCOME_CATEGORIES:
-        cat = Category(
-            name=cat_data['name'],
-            type='income',
-            icon=cat_data.get('icon'),
-            color=cat_data.get('color'),
-            is_default=True,
-        )
-        db.session.add(cat)
+        if (cat_data['name'], 'income') in existing:
+            continue
+        db.session.add(Category(
+            name=cat_data['name'], type='income', icon=cat_data.get('icon'),
+            color=cat_data.get('color'), is_default=True,
+        ))
         count += 1
 
     for cat_data in DEFAULT_RECURRING_CATEGORIES:
-        cat = Category(
-            name=cat_data['name'],
-            type='recurring',
-            icon=cat_data.get('icon'),
-            color=cat_data.get('color'),
-            is_default=True,
-        )
-        db.session.add(cat)
+        if (cat_data['name'], 'recurring') in existing:
+            continue
+        db.session.add(Category(
+            name=cat_data['name'], type='recurring', icon=cat_data.get('icon'),
+            color=cat_data.get('color'), is_default=True,
+        ))
         count += 1
 
-    db.session.commit()
+    if count:
+        db.session.commit()
 
 
 @click.command('seed-categories')

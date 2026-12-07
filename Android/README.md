@@ -22,9 +22,9 @@ Email + password (JWT)        → new
 | 3 | Offline banner + cache invalidation | ✅ |
 | 4 | Reports via server (CSV/PDF download), Events (members, expenses, settlements, invite/join) | ✅ verified |
 | 5 | Admin section: overview, users, user detail, audit logs, role/status actions | ✅ verified |
-| 6 | 1.2.1: dashboard periods, filtered totals, event status/analytics, join-existing-member | ✅ implemented (needs API deploy for live data) |
+| 6 | 1.2.2: dashboard periods, filtered totals, event status/analytics, join-existing-member | ✅ implemented (needs API deploy for live data) |
 
-**Version 1.2.1** (`versionCode 4`). The new screens call additive API fields; until the matching web/API change is deployed, period selection and join-existing-member may fall back to the old server behaviour.
+**Version 1.2.2** (`versionCode 5`). The new screens call additive API fields; until the matching web/API change is deployed, period selection and join-existing-member may fall back to the old server behaviour.
 
 ## Architecture
 
@@ -201,9 +201,9 @@ until a newer correctly-versioned release is published.
 4. Keep `tag == versionName` and `asset == FinanceTrack-X.Y.Z-release.apk`.
 5. Never publish a higher tag with an older APK or vice versa.
 
-The old `v1.0` release currently carries `FinanceTrack-1.1.0-release.apk`; it is older than the installed 1.2.1 app, so the checker correctly reports “up to date”. Publish a correctly tagged `v1.2.1` (or newer) release to activate updates.
+The old `v1.0` release currently carries `FinanceTrack-1.1.0-release.apk`; it is older than the installed 1.2.2 app, so the checker correctly reports “up to date”. Publish a correctly tagged `v1.2.2` (or newer) release to activate updates.
 
-## 1.2.1 mobile changes
+## 1.2.2 mobile changes
 
 - Dashboard period chips (this/last month, 3 months, year, custom dates) and `date_from`/`date_to`.
 - Period expenses/income/savings-rate cards and daily trend from `daily_trend`.
@@ -214,7 +214,12 @@ The old `v1.0` release currently carries `FinanceTrack-1.1.0-release.apk`; it is
 - Event Analytics tab: summary, category amounts, daily spend, budget burn, member contribution.
 - Join dialog: code preview, existing-member chooser, `member_id` linking.
 - Settlements use “A pays B” wording and theme colours.
-- Version displayed from `BuildConfig.VERSION_NAME` (1.2.1).
+- Version displayed from `BuildConfig.VERSION_NAME` (1.2.2).
+- Event status is editable by joined participants, not only the owner.
+- Notifications: Clear all with confirmation.
+- Categories: remove default categories per account (hidden, not global delete).
+- Expense amount calculator with expression support (`120 + 45 + 30`).
+- Budget detail screen with History and Transactions tabs and Edit/View actions.
 - GitHub Releases update checker with hourly WorkManager, Settings About UI, download progress, checksum verification and package-installer flow.
 - Launcher icon and login-screen logo replaced with the FinanceTrack wallet mark (adaptive icon, legacy/round mipmaps, login drawable).
 

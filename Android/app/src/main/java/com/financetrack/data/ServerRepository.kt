@@ -219,6 +219,21 @@ class ServerRepository(
         api.delete("budgets/$id")
     }
 
+    override suspend fun budgetHistory(id: Int, months: Int): List<BudgetHistoryEntry> {
+        val payload: BudgetHistory = decodeNullableData(
+            api.get("budgets/$id/history", mapOf("months" to "$months")),
+        ) ?: BudgetHistory()
+        return payload.history
+    }
+
+    override suspend fun budgetTransactions(id: Int, page: Int, perPage: Int): BudgetTransactions =
+        decodeNullableData(
+            api.get(
+                "budgets/$id/transactions",
+                mapOf("page" to "$page", "per_page" to "$perPage"),
+            ),
+        ) ?: BudgetTransactions()
+
     override suspend fun addGoal(draft: GoalDraft): Goal = decodeData(
         api.post(
             "goals",
@@ -357,6 +372,10 @@ class ServerRepository(
 
     override suspend fun deleteNotification(id: Int) {
         api.delete("notifications/$id")
+    }
+
+    override suspend fun deleteAllNotifications() {
+        api.delete("notifications")
     }
 
     // ---------- events ----------

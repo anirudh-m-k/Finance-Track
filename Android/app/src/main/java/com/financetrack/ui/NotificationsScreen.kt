@@ -27,6 +27,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -39,6 +43,7 @@ import com.financetrack.ui.theme.FT
 @Composable
 fun NotificationsScreen(vm: AppViewModel, state: UiState, navController: NavHostController) {
     val items = state.data.notifications.sortedByDescending { it.id }
+    var showClear by remember { mutableStateOf(false) }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -52,9 +57,16 @@ fun NotificationsScreen(vm: AppViewModel, state: UiState, navController: NavHost
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BackHeader("Notifications", { navController.popBackStack() })
-                if (items.any { !it.is_read }) {
-                    TextButton(onClick = { vm.markAllNotificationsRead() }) {
-                        Text("Mark all read", style = MaterialTheme.typography.labelLarge)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (items.any { !it.is_read }) {
+                        TextButton(onClick = { vm.markAllNotificationsRead() }) {
+                            Text("Mark all read", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                    if (items.isNotEmpty()) {
+                        TextButton(onClick = { showClear = true }) {
+                            Text("Clear all", style = MaterialTheme.typography.labelLarge, color = FT.Red)
+                        }
                     }
                 }
             }
@@ -119,6 +131,19 @@ fun NotificationsScreen(vm: AppViewModel, state: UiState, navController: NavHost
         }
 
         item { Spacer(Modifier.height(24.dp)) }
+    }
+
+    if (showClear) {
+        ConfirmDialog(
+            title = "Clear all notifications?",
+            message = "Every notification will be deleted from your account. This cannot be undone.",
+            confirmLabel = "Clear all",
+            onConfirm = {
+                showClear = false
+                vm.deleteAllNotifications()
+            },
+            onDismiss = { showClear = false },
+        )
     }
 }
 

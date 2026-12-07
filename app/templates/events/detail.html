@@ -435,7 +435,7 @@
 
     const currentUser = api.getUser();
     const statusControl = document.getElementById('event-status-control');
-    if (currentUser && e.user_id === currentUser.id) {
+    if (e.can_update_status || (currentUser && e.user_id === currentUser.id)) {
       const currentStatus = (e.status === 'completed') ? 'closed' : e.status;
       statusControl.classList.remove('hidden');
       statusControl.classList.add('inline-flex');
