@@ -98,7 +98,23 @@ def create_event(current_user):
 @events_api.route('/<int:event_id>', methods=['GET'])
 @token_required
 def get_event(current_user, event_id):
-    """Get event details."""
+    """Get event details, including whether this user can change its status.
+    ---
+    tags:
+      - Events
+    security:
+      - Bearer: []
+    parameters:
+      - name: event_id
+        in: path
+        required: true
+        type: integer
+    responses:
+      200:
+        description: Event detail; includes can_update_status for owner/participants
+      403:
+        description: Access denied
+    """
     EventService.sync_statuses()
     event = Event.query.get_or_404(event_id)
     if not can_access_event(event, current_user.id):

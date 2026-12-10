@@ -48,9 +48,9 @@ This is the completeness checklist for the API. It lists every registered API ro
 | GET | `/api/v1/dashboard/insights` | JWT |  |
 | GET | `/api/v1/dashboard/summary` | JWT | Optional `date_from`, `date_to`; adds range/period totals. |
 | GET | `/api/v1/events` | JWT | `status=closed` includes legacy completed events. |
-| POST | `/api/v1/events` | JWT | `status=closed` includes legacy completed events. |
-| DELETE | `/api/v1/events/<int:event_id>` | JWT | `PUT` accepts status planning/active/closed. |
-| GET | `/api/v1/events/<int:event_id>` | JWT | `PUT` accepts status planning/active/closed. |
+| POST | `/api/v1/events` | JWT |  |
+| DELETE | `/api/v1/events/<int:event_id>` | JWT |  |
+| GET | `/api/v1/events/<int:event_id>` | JWT | Includes `can_update_status`; participants may change status only. |
 | PUT | `/api/v1/events/<int:event_id>` | JWT | Owner can edit all fields; participants may change status only. |
 | GET | `/api/v1/events/<int:event_id>/categories` | JWT |  |
 | POST | `/api/v1/events/<int:event_id>/categories` | JWT |  |
@@ -58,7 +58,7 @@ This is the completeness checklist for the API. It lists every registered API ro
 | PUT | `/api/v1/events/<int:event_id>/categories/<int:category_id>` | JWT |  |
 | GET | `/api/v1/events/<int:event_id>/dashboard` | JWT | Adds `budget`, standardised category/daily/member fields. |
 | GET | `/api/v1/events/<int:event_id>/expenses` | JWT | Adds filtered `summary.total_amount`, `summary.count`. |
-| POST | `/api/v1/events/<int:event_id>/expenses` | JWT | Adds filtered `summary.total_amount`, `summary.count`. |
+| POST | `/api/v1/events/<int:event_id>/expenses` | JWT |  |
 | DELETE | `/api/v1/events/<int:event_id>/expenses/<int:expense_id>` | JWT |  |
 | GET | `/api/v1/events/<int:event_id>/expenses/<int:expense_id>` | JWT |  |
 | PUT | `/api/v1/events/<int:event_id>/expenses/<int:expense_id>` | JWT |  |
@@ -79,7 +79,7 @@ This is the completeness checklist for the API. It lists every registered API ro
 | POST | `/api/v1/events/join-by-code` | JWT | Optional `member_id` links an existing member. |
 | GET | `/api/v1/events/join-by-code/<string:code>` | JWT | Preview event + unclaimed members. |
 | GET | `/api/v1/expenses` | JWT | Adds filtered `summary.total_amount`, `summary.count`. |
-| POST | `/api/v1/expenses` | JWT | Adds filtered `summary.total_amount`, `summary.count`. |
+| POST | `/api/v1/expenses` | JWT |  |
 | DELETE | `/api/v1/expenses/<int:expense_id>` | JWT |  |
 | GET | `/api/v1/expenses/<int:expense_id>` | JWT |  |
 | PUT | `/api/v1/expenses/<int:expense_id>` | JWT |  |
@@ -93,7 +93,7 @@ This is the completeness checklist for the API. It lists every registered API ro
 | POST | `/api/v1/goals/<int:goal_id>/contribute` | JWT |  |
 | POST | `/api/v1/goals/<int:goal_id>/withdraw` | JWT |  |
 | GET | `/api/v1/income` | JWT | Adds filtered `summary.total_amount`, `summary.count`. |
-| POST | `/api/v1/income` | JWT | Adds filtered `summary.total_amount`, `summary.count`. |
+| POST | `/api/v1/income` | JWT |  |
 | DELETE | `/api/v1/income/<int:income_id>` | JWT |  |
 | GET | `/api/v1/income/<int:income_id>` | JWT |  |
 | PUT | `/api/v1/income/<int:income_id>` | JWT |  |
