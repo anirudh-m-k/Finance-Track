@@ -103,18 +103,45 @@ def get_event(current_user, event_id):
     event = Event.query.get_or_404(event_id)
     if not can_access_event(event, current_user.id):
         return jsonify({'success': False, 'error': {'code': 'FORBIDDEN', 'message': 'Access denied'}}), 403
-    return jsonify({'success': True, 'data': event.to_dict()}), 200
+    payload = event.to_dict()
+    payload['can_update_status'] = True
+    return jsonify({'success': True, 'data': payload}), 200
 
 
 @events_api.route('/<int:event_id>', methods=['PUT'])
 @token_required
 def update_event(current_user, event_id):
-    """Update an event (partial update)."""
+    """Update an event (partial update).
+
+    The owner may update any field. A joined participant may update only
+    ``status``; any other field is rejected with 403.
+    ---
+    tags:
+      - Events
+    security:
+      - Bearer: []
+    parameters:
+      - name: event_id
+        in: path
+        required: true
+        type: integer
+    responses:
+      200:
+        description: Event updated
+      403:
+        description: Not a participant, or a participant changed a non-status field
+    """
     event = Event.query.get_or_404(event_id)
-    if event.user_id != current_user.id:
+    is_owner = event.user_id == current_user.id
+    is_participant = EventParticipation.query.filter_by(
+        event_id=event.id, user_id=current_user.id
+    ).first() is not None
+    if not (is_owner or is_participant):
         return jsonify({'success': False, 'error': {'code': 'FORBIDDEN', 'message': 'Access denied'}}), 403
 
     data = request.get_json() or {}
+    if not is_owner and any(field != 'status' for field in data):
+        return jsonify({'success': False, 'error': {'code': 'FORBIDDEN', 'message': 'Members may only change the event status'}}), 403
     if 'name' in data and data['name'].strip():
         event.name = data['name'].strip()
     if 'description' in data:
@@ -158,7 +185,23 @@ def delete_event(current_user, event_id):
 @events_api.route('/join-by-code/<string:code>', methods=['GET'])
 @token_required
 def preview_join_code(current_user, code):
-    """Preview an invite code: event name and unclaimed member slots."""
+    """Preview an invite code: event name and unclaimed member slots.
+    ---
+    tags:
+      - Events
+    security:
+      - Bearer: []
+    parameters:
+      - name: code
+        in: path
+        required: true
+        type: string
+    responses:
+      200:
+        description: Event summary and unclaimed members
+      400:
+        description: Invalid, expired or exhausted code
+    """
     from app.models.event_join_code import EventJoinCode
     from app.models.event_member import EventMember
 

@@ -12,6 +12,9 @@ import com.financetrack.data.AuthRepository
 import com.financetrack.data.AuthSession
 import com.financetrack.data.Budget
 import com.financetrack.data.BudgetDraft
+import com.financetrack.data.BudgetHistoryEntry
+import com.financetrack.data.BudgetTransaction
+import com.financetrack.data.BudgetTransactions
 import com.financetrack.data.CacheStore
 import com.financetrack.data.CalendarEvent
 import com.financetrack.data.Category
@@ -119,6 +122,18 @@ class AppViewModel(context: Context) : ViewModel() {
 
     private val _eventDashboards = MutableStateFlow<Map<Int, EventDashboard>>(emptyMap())
     val eventDashboards: StateFlow<Map<Int, EventDashboard>> = _eventDashboards.asStateFlow()
+
+    data class BudgetDetailUiState(
+        val history: List<BudgetHistoryEntry> = emptyList(),
+        val transactions: List<BudgetTransaction> = emptyList(),
+        val page: Int = 1,
+        val hasNext: Boolean = false,
+        val loading: Boolean = false,
+        val error: String? = null,
+    )
+
+    private val _budgetDetails = MutableStateFlow<Map<Int, BudgetDetailUiState>>(emptyMap())
+    val budgetDetails: StateFlow<Map<Int, BudgetDetailUiState>> = _budgetDetails.asStateFlow()
 
     data class UpdateUiState(
         val checking: Boolean = false,
@@ -266,6 +281,51 @@ class AppViewModel(context: Context) : ViewModel() {
                 .onFailure { failure ->
                     if (failure is ApiException && failure.isAuthError) endSession()
                     else _messages.emit(failure.message ?: "Could not load dashboard")
+                }
+        }
+    }
+
+    fun loadBudgetDetail(budgetId: Int) {
+        viewModelScope.launch {
+            _budgetDetails.value = _budgetDetails.value + (budgetId to BudgetDetailUiState(loading = true))
+            runCatching {
+                val history = serverRepo().budgetHistory(budgetId)
+                val transactions = serverRepo().budgetTransactions(budgetId, 1)
+                history to transactions
+            }.onSuccess { (history, transactions) ->
+                _budgetDetails.value = _budgetDetails.value + (budgetId to BudgetDetailUiState(
+                    history = history,
+                    transactions = transactions.transactions,
+                    page = transactions.page,
+                    hasNext = transactions.has_next,
+                ))
+            }.onFailure { failure ->
+                _budgetDetails.value = _budgetDetails.value + (budgetId to BudgetDetailUiState(
+                    error = failure.message ?: "Could not load budget history",
+                ))
+            }
+        }
+    }
+
+    fun loadMoreBudgetTransactions(budgetId: Int) {
+        val current = _budgetDetails.value[budgetId] ?: return
+        if (current.loading || !current.hasNext) return
+        viewModelScope.launch {
+            _budgetDetails.value = _budgetDetails.value + (budgetId to current.copy(loading = true))
+            runCatching { serverRepo().budgetTransactions(budgetId, current.page + 1) }
+                .onSuccess { page ->
+                    _budgetDetails.value = _budgetDetails.value + (budgetId to current.copy(
+                        transactions = current.transactions + page.transactions,
+                        page = page.page,
+                        hasNext = page.has_next,
+                        loading = false,
+                    ))
+                }
+                .onFailure { failure ->
+                    _budgetDetails.value = _budgetDetails.value + (budgetId to current.copy(
+                        loading = false,
+                        error = failure.message,
+                    ))
                 }
         }
     }
@@ -443,6 +503,8 @@ class AppViewModel(context: Context) : ViewModel() {
     fun markNotificationRead(id: Int) = mutate({ repo.markNotificationRead(id) }, silent = true)
     fun markAllNotificationsRead() = mutate({ repo.markAllNotificationsRead() })
     fun deleteNotification(id: Int) = mutate({ repo.deleteNotification(id) }, silent = true)
+
+    fun deleteAllNotifications() = mutate({ repo.deleteAllNotifications() })
 
     fun updateSettings(body: Map<String, String>) = mutate({ repo.updateSettings(body) })
     fun addCategory(name: String, type: String, color: String?, onDone: () -> Unit = {}) =

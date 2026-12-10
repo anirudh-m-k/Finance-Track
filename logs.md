@@ -95,3 +95,10 @@
 
 - Added unauthenticated `/health` and `/api/v1/health` endpoints (DB check, 503 on failure, rate-limit exempt)
 - Generated `docs/API_INVENTORY_2026-12.md` from the Flask URL map (120 routes) and linked it from the README
+
+- Event status: joined participants can update status; owner-only fields protected; clients show can_update_status
+- Notifications: DELETE /notifications clears all; web and Android Clear all actions
+- Categories: Rental/Gifts moved to expense defaults; income history reassigned to Other; per-user default category hiding via settings.hidden_categories
+- Android: expense calculator, budget detail/history/transactions screen, participant status UI
+
+- Mobile bugfix branch `mobile-bugfix-1`: participant status updates, clear-all notifications, category removal/move, calculator, budget history; version 1.2.2 / code 5

@@ -105,6 +105,43 @@ data class Budget(
 )
 
 @Serializable
+data class BudgetHistoryEntry(
+    val label: String = "",
+    val budgeted: Double = 0.0,
+    val spent: Double = 0.0,
+    val remaining: Double = 0.0,
+    val utilization: Double = 0.0,
+    val month: Int? = null,
+    val year: Int? = null,
+    val week_start: String? = null,
+    val week_end: String? = null,
+)
+
+@Serializable
+data class BudgetHistory(
+    val history: List<BudgetHistoryEntry> = emptyList(),
+)
+
+@Serializable
+data class BudgetTransaction(
+    val id: Int = 0,
+    val date: String = "",
+    val amount: Double = 0.0,
+    val category: String = "Unknown",
+    val notes: String = "",
+)
+
+@Serializable
+data class BudgetTransactions(
+    val transactions: List<BudgetTransaction> = emptyList(),
+    val total: Int = 0,
+    val page: Int = 1,
+    @kotlinx.serialization.SerialName("per_page") val perPage: Int = 20,
+    val pages: Int = 1,
+    val has_next: Boolean = false,
+)
+
+@Serializable
 data class Goal(
     val id: Int = 0,
     val user_id: String = "",

@@ -22,8 +22,8 @@ android {
         applicationId = "com.financetrack"
         minSdk = 24
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.2.1"
+        versionCode = 5
+        versionName = "1.2.2"
 
         // Single source of truth for the API host.
         buildConfigField("String", "API_BASE_URL", "\"https://fintrack.dpdns.org/\"")

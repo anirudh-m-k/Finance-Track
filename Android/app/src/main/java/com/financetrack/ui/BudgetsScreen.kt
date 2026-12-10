@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -20,11 +21,14 @@ import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -33,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.financetrack.data.Budget
 import com.financetrack.data.BudgetDraft
+import com.financetrack.data.BudgetHistoryEntry
+import com.financetrack.data.BudgetTransaction
 import com.financetrack.ui.theme.FT
 import java.time.YearMonth
 
@@ -103,7 +109,7 @@ fun BudgetsScreen(vm: AppViewModel, state: UiState, navController: NavHostContro
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.fillMaxWidth().clickable { editing = budget },
+                    modifier = Modifier.fillMaxWidth().clickable { navController.navigate("budget/${budget.id}") },
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -135,6 +141,10 @@ fun BudgetsScreen(vm: AppViewModel, state: UiState, navController: NavHostContro
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = { editing = budget }) { Text("Edit") }
+                            TextButton(onClick = { navController.navigate("budget/${budget.id}") }) { Text("View") }
+                        }
                     }
                 }
             }
@@ -157,6 +167,128 @@ private fun utilizationColor(utilization: Double) = when {
     utilization >= 80 -> FT.Red
     utilization >= 60 -> FT.Amber
     else -> FT.Green
+}
+
+@Composable
+fun BudgetDetailScreen(
+    vm: AppViewModel,
+    state: UiState,
+    budgetId: Int,
+    navController: NavHostController,
+) {
+    val budget = state.data.budgets.firstOrNull { it.id == budgetId }
+    val detailsMap by vm.budgetDetails.collectAsStateWithLifecycle()
+    val details = detailsMap[budgetId]
+    var tab by remember { mutableStateOf("history") }
+    var showEdit by remember { mutableStateOf(false) }
+    LaunchedEffect(budgetId) { vm.loadBudgetDetail(budgetId) }
+
+    if (budget == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("This budget no longer exists.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        BackHeader(budget.category_name ?: "Overall budget", { navController.popBackStack() }, budget.period)
+                    }
+                    TextButton(onClick = { showEdit = true }) { Text("Edit") }
+                }
+            }
+            item {
+                FinanceCard {
+                    Text(
+                        "${Fmt.money(budget.spent)} of ${Fmt.money(budget.amount)}",
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    ProgressBar((budget.utilization / 100).toFloat(), utilizationColor(budget.utilization), height = 10)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "${Fmt.percent(budget.utilization)} used · ${Fmt.money(budget.remaining)} remaining",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item { FilterChipMini("History", tab == "history") { tab = "history" } }
+                    item { FilterChipMini("Transactions", tab == "transactions") { tab = "transactions" } }
+                }
+            }
+            if (tab == "history") {
+                if (details == null || details.loading) {
+                    item { Text("Loading history…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                } else if (details.history.isEmpty()) {
+                    item { Text("No past periods yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                } else {
+                    items(details.history, key = { it.label }) { entry -> BudgetHistoryRow(entry) }
+                }
+            } else {
+                if (details == null || details.loading) {
+                    item { Text("Loading transactions…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                } else if (details.transactions.isEmpty()) {
+                    item { Text("No transactions in this period.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                } else {
+                    items(details.transactions, key = { it.id }) { tx -> BudgetTransactionRow(tx) }
+                    if (details.hasNext) {
+                        item {
+                            TextButton(onClick = { vm.loadMoreBudgetTransactions(budgetId) }) {
+                                Text("Load more")
+                            }
+                        }
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(24.dp)) }
+        }
+    }
+
+    if (showEdit) BudgetEditor(vm, state, budget) { showEdit = false }
+}
+
+@Composable
+private fun BudgetHistoryRow(entry: BudgetHistoryEntry) {
+    FinanceCard {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(entry.label, style = MaterialTheme.typography.titleMedium)
+            Text(Fmt.percent(entry.utilization), style = MaterialTheme.typography.titleMedium, color = utilizationColor(entry.utilization))
+        }
+        Text(
+            "Spent ${Fmt.money(entry.spent)} of ${Fmt.money(entry.budgeted)} · ${Fmt.money(entry.remaining)} remaining",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(6.dp))
+        ProgressBar((entry.utilization / 100).toFloat().coerceIn(0f, 1f), utilizationColor(entry.utilization))
+    }
+}
+
+@Composable
+private fun BudgetTransactionRow(tx: BudgetTransaction) {
+    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(tx.category, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    listOf(Fmt.prettyDate(tx.date), tx.notes.takeIf { it.isNotBlank() }).filterNotNull().joinToString(" · "),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(Fmt.money(tx.amount), style = MaterialTheme.typography.titleMedium)
+        }
+    }
 }
 
 @Composable

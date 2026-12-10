@@ -63,7 +63,7 @@ totals, report range, event analytics, status control and join chooser.
 
 ## API documentation
 
-- [`docs/API_INVENTORY_2026-12.md`](docs/API_INVENTORY_2026-12.md) — complete generated list of all 120 registered API routes
+- [`docs/API_INVENTORY_2026-12.md`](docs/API_INVENTORY_2026-12.md) — complete generated list of all 121 registered API routes
 - [`docs/WEB_TO_MOBILE_2026-12.md`](docs/WEB_TO_MOBILE_2026-12.md) — detailed contracts and Android integration checklist
 - Swagger UI: `/api/docs` · OpenAPI spec: `/api/spec`
 
@@ -942,7 +942,7 @@ erDiagram
 #### `app/api/calendar.py` — Calendar (1 endpoint)
 - **Events**: Aggregates expenses, income, recurring due dates, and goal deadlines into a unified calendar event list for a date range.
 
-#### `app/api/notifications.py` — Notifications (4 endpoints)
+#### `app/api/notifications.py` — Notifications (5 endpoints)
 - **List**: Paginated with unread count. Supports `unread_only` filter.
 - **Mark Read / Mark All Read**: Updates `is_read` flag.
 - **Delete**: Removes a notification.
@@ -1646,6 +1646,7 @@ accept the same explicit range so the page and exports agree.
 | PUT | `/notifications/:id/read` | Yes | Mark as read |
 | PUT | `/notifications/read-all` | Yes | Mark all as read |
 | DELETE | `/notifications/:id` | Yes | Delete notification |
+| DELETE | `/notifications` | Yes | Delete all notifications |
 
 **Query Parameters:** `page`, `per_page`, `unread_only`
 

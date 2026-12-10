@@ -115,6 +115,8 @@ interface FinanceRepository {
     suspend fun addBudget(draft: BudgetDraft): Budget
     suspend fun updateBudget(id: Int, draft: BudgetDraft): Budget
     suspend fun deleteBudget(id: Int)
+    suspend fun budgetHistory(id: Int, months: Int = 6): List<BudgetHistoryEntry>
+    suspend fun budgetTransactions(id: Int, page: Int = 1, perPage: Int = 20): BudgetTransactions
 
     suspend fun addGoal(draft: GoalDraft): Goal
     suspend fun updateGoal(id: Int, draft: GoalDraft): Goal
@@ -137,6 +139,7 @@ interface FinanceRepository {
     suspend fun markNotificationRead(id: Int)
     suspend fun markAllNotificationsRead()
     suspend fun deleteNotification(id: Int)
+    suspend fun deleteAllNotifications()
 
     suspend fun addEventMember(eventId: Int, name: String): AppEvent
     suspend fun removeEventMember(eventId: Int, memberId: Int): AppEvent

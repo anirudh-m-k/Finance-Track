@@ -91,6 +91,7 @@ fun AppNav(vm: AppViewModel, state: UiState) {
             composable("settings") { SettingsScreen(vm, state, navController) }
             composable("accounts") { AccountsScreen(vm, state, navController) }
             composable("budgets") { BudgetsScreen(vm, state, navController) }
+            composable("budget/{id}") { entry -> BudgetDetailScreen(vm, state, entry.arguments?.getString("id")?.toIntOrNull() ?: 0, navController) }
             composable("goals") { GoalsScreen(vm, state, navController) }
             composable("pots") { PotsScreen(vm, state, navController) }
             composable("recurring") { RecurringScreen(vm, state, navController) }

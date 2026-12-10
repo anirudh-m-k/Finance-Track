@@ -6,6 +6,8 @@ DEFAULT_EXPENSE_CATEGORIES = [
     {'name': 'Bills & Utilities', 'icon': 'zap', 'color': '#f59e0b'},
     {'name': 'Healthcare', 'icon': 'heart-pulse', 'color': '#06b6d4'},
     {'name': 'Entertainment', 'icon': 'film', 'color': '#a855f7'},
+    {'name': 'Rental', 'icon': 'key', 'color': '#06b6d4'},
+    {'name': 'Gifts', 'icon': 'gift', 'color': '#ec4899'},
     {'name': 'Other', 'icon': 'more-horizontal', 'color': '#94a3b8'},
 ]
 
@@ -14,8 +16,6 @@ DEFAULT_INCOME_CATEGORIES = [
     {'name': 'Freelance', 'icon': 'laptop', 'color': '#3b82f6'},
     {'name': 'Business', 'icon': 'building-2', 'color': '#8b5cf6'},
     {'name': 'Investments', 'icon': 'trending-up', 'color': '#f59e0b'},
-    {'name': 'Rental', 'icon': 'key', 'color': '#06b6d4'},
-    {'name': 'Gifts', 'icon': 'gift', 'color': '#ec4899'},
     {'name': 'Refunds', 'icon': 'rotate-ccw', 'color': '#6366f1'},
     {'name': 'Other', 'icon': 'more-horizontal', 'color': '#94a3b8'},
 ]

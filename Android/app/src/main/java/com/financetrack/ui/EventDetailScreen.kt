@@ -152,7 +152,7 @@ fun EventDetailScreen(
                 }
             }
 
-            if (vm.session.userId == event.user_id) {
+            if (event.can_update_status || vm.session.userId == event.user_id) {
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Status", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

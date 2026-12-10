@@ -323,12 +323,12 @@ fun SettingsScreen(vm: AppViewModel, state: UiState, navController: NavHostContr
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(cat.name, style = MaterialTheme.typography.bodyLarge)
-                        if (cat.is_default) {
-                            Text("Default", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        } else {
-                            TextButton(onClick = { vm.deleteCategory(cat.id) }, contentPadding = PaddingValues(0.dp)) {
-                                Text("Delete", style = MaterialTheme.typography.labelSmall, color = FT.Red)
-                            }
+                        TextButton(onClick = { vm.deleteCategory(cat.id) }, contentPadding = PaddingValues(0.dp)) {
+                            Text(
+                                if (cat.is_default) "Remove" else "Delete",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = FT.Red,
+                            )
                         }
                     }
                 }

@@ -24,6 +24,7 @@ data class AppEvent(
     val expense_count: Int = 0,
     val total_spent: Double = 0.0,
     val join_code: String? = null,
+    val can_update_status: Boolean = false,
 ) {
     /**
      * Server aggregate when present (list responses and detail), otherwise the

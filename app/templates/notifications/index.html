@@ -9,12 +9,20 @@
             <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Notifications</h1>
             <p id="unread-count" class="text-gray-600 dark:text-gray-400 text-sm"></p>
         </div>
-        <button onclick="markAllRead()" class="btn-secondary text-sm">
-            <svg class="w-4 h-4 inline-block mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-            </svg>
-            Mark All Read
-        </button>
+        <div class="flex items-center gap-2">
+            <button onclick="markAllRead()" class="btn-secondary text-sm">
+                <svg class="w-4 h-4 inline-block mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                </svg>
+                Mark All Read
+            </button>
+            <button onclick="deleteAllNotifications()" class="btn-secondary text-sm text-danger">
+                <svg class="w-4 h-4 inline-block mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                </svg>
+                Clear All
+            </button>
+        </div>
     </div>
 
     <div id="notifications-list" class="space-y-2">
@@ -111,6 +119,17 @@ async function markAllRead() {
         loadNotifications();
     } catch (e) {
         showFlash('Failed', 'error');
+    }
+}
+
+async function deleteAllNotifications() {
+    if (!confirm('Delete all notifications? This cannot be undone.')) return;
+    try {
+        await api.delete('/notifications');
+        showFlash('All notifications cleared', 'success');
+        loadNotifications();
+    } catch (e) {
+        showFlash('Failed to clear notifications', 'error');
     }
 }
 
