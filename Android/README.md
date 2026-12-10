@@ -188,14 +188,14 @@ until a newer correctly-versioned release is published.
 ## Publishing a release
 
 1. Set `versionCode` (increment) and `versionName` (`X.Y.Z`) in `app/build.gradle.kts`.
-2. Build `assembleRelease`, copy to `dist/FinanceTrack-X.Y.Z-release.apk`, and create the `.sha256`.
+2. Build `assembleRelease`, copy to `dist/X.Y.Z/FinanceTrack-X.Y.Z-release.apk`, and create the `.sha256`.
 3. Tag and publish with a matching tag and asset name:
    ```bash
    git tag vX.Y.Z
    git push origin vX.Y.Z
    gh release create vX.Y.Z \
-     dist/FinanceTrack-X.Y.Z-release.apk \
-     dist/FinanceTrack-X.Y.Z-release.apk.sha256 \
+     dist/X.Y.Z/FinanceTrack-X.Y.Z-release.apk \
+     dist/X.Y.Z/FinanceTrack-X.Y.Z-release.apk.sha256 \
      --title "FinanceTrack X.Y.Z" --notes-file RELEASE_NOTES.md --latest
    ```
 4. Keep `tag == versionName` and `asset == FinanceTrack-X.Y.Z-release.apk`.
